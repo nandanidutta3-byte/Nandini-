@@ -1,0 +1,1568 @@
+const ComponentFunction = function() {
+  // @section:imports @depends:[]
+  const React = require('react');
+  const { useState, useEffect, useContext, useMemo, useCallback } = React;
+  const { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Platform, StatusBar, ActivityIndicator, FlatList, Image, Dimensions } = require('react-native');
+  const { MaterialIcons, Ionicons, MaterialCommunityIcons } = require('@expo/vector-icons');
+  const { createBottomTabNavigator } = require('@react-navigation/bottom-tabs');
+  const { createStackNavigator } = require('@react-navigation/stack');
+  const { useSafeAreaInsets } = require('react-native-safe-area-context');
+  const { useQuery, useMutation } = require('platform-hooks');
+  const { useCamera } = require('platform-hooks');
+  const { useLocation } = require('platform-hooks');
+  const { useShare } = require('platform-hooks');
+  const { useMaps } = require('platform-hooks');
+  // @end:imports
+
+  // @section:theme @depends:[]
+  const primaryColor = '#10B981';
+  const accentColor = '#059669';
+  const backgroundColor = '#F0FDF4';
+  const cardColor = '#FFFFFF';
+  const textPrimary = '#064E3B';
+  const textSecondary = '#6B7280';
+  const lightGreen = '#D1FAE5';
+  const mediumGreen = '#6EE7B7';
+  const dangerColor = '#EF4444';
+  const warningColor = '#F59E0B';
+  const blueColor = '#3B82F6';
+  const purpleColor = '#8B5CF6';
+  const designStyle = 'modern';
+
+  var TAB_MENU_HEIGHT = Platform.OS === 'web' ? 56 : 49;
+  var SCROLL_EXTRA_PADDING = 16;
+  var WEB_TAB_MENU_PADDING = 90;
+  var FAB_SPACING = 16;
+  var HEADER_HEIGHT = 60;
+  // @end:theme
+
+  // @section:navigation-setup @depends:[]
+  var Tab = createBottomTabNavigator();
+  var Stack = createStackNavigator();
+  // @end:navigation-setup
+
+  // @section:static-data @depends:[]
+  var WASTE_CATEGORIES = [
+    {
+      id: 'wet',
+      name: 'Wet Waste',
+      icon: 'eco',
+      color: '#10B981',
+      bgColor: '#D1FAE5',
+      description: 'Biodegradable organic waste from kitchens, gardens, and food processing.',
+      examples: ['Fruit peels', 'Vegetable scraps', 'Leftover food', 'Tea bags', 'Coffee grounds', 'Garden clippings'],
+      dos: ['Segregate at source', 'Use compostable bags', 'Compost at home when possible', 'Keep moist in sealed container'],
+      donts: ['Mix with dry waste', 'Include plastic packaging', 'Leave exposed outdoors', 'Pour cooking oil in it'],
+      tips: 'Wet waste decomposes quickly and can be turned into compost within 2-4 weeks. Composting at home reduces landfill burden by up to 40%.',
+      image: 'IMAGE:fresh-organic-vegetable-scraps-compost'
+    },
+    {
+      id: 'dry',
+      name: 'Dry Waste',
+      icon: 'recycling',
+      color: '#3B82F6',
+      bgColor: '#DBEAFE',
+      description: 'Non-biodegradable materials that can be recycled or repurposed effectively.',
+      examples: ['Paper', 'Cardboard', 'Plastic bottles', 'Glass', 'Metal cans', 'Cloth'],
+      dos: ['Clean before disposal', 'Flatten cardboard boxes', 'Sort by material type', 'Remove caps from bottles'],
+      donts: ['Mix with food waste', 'Include soiled paper', 'Burn plastic', 'Throw in water bodies'],
+      tips: 'Recycling one ton of paper saves 17 trees and 7,000 gallons of water. Always clean dry waste before recycling.',
+      image: 'IMAGE:sorted-recyclable-materials-paper-plastic-glass'
+    },
+    {
+      id: 'hazardous',
+      name: 'Hazardous Waste',
+      icon: 'warning',
+      color: '#EF4444',
+      bgColor: '#FEE2E2',
+      description: 'Materials that pose significant risks to health and the environment if mishandled.',
+      examples: ['Batteries', 'Pesticides', 'Paint', 'Cleaning chemicals', 'Medicines', 'Fluorescent bulbs'],
+      dos: ['Store in original containers', 'Take to designated centers', 'Label clearly', 'Keep away from children'],
+      donts: ['Pour down the drain', 'Mix chemicals', 'Burn or bury', 'Put in regular trash'],
+      tips: 'Hazardous waste requires special disposal. Never pour chemicals down drains as they contaminate water supply for miles around.',
+      image: 'IMAGE:hazardous-waste-disposal-containers-safety'
+    },
+    {
+      id: 'ewaste',
+      name: 'E-Waste',
+      icon: 'devices',
+      color: '#8B5CF6',
+      bgColor: '#EDE9FE',
+      description: 'Discarded electrical or electronic devices containing toxic materials.',
+      examples: ['Old phones', 'Laptops', 'Chargers', 'TVs', 'Printers', 'Circuit boards'],
+      dos: ['Donate working devices', 'Use certified recyclers', 'Erase personal data first', 'Remove batteries separately'],
+      donts: ['Throw in regular bins', 'Dismantle without protection', 'Burn or crush', 'Export illegally'],
+      tips: 'One million recycled cell phones can recover 35,000 lb of copper, 772 lb of silver, 75 lb of gold, and 33 lb of palladium.',
+      image: 'IMAGE:electronic-waste-recycling-old-devices'
+    }
+  ];
+
+  var REWARDS_CATALOG = [
+    { id: 'r1', name: '10% Grocery Coupon', points: 200, category: 'Coupons', image: 'IMAGE:grocery-store-coupon-discount', description: 'Get 10% off at partner grocery stores. Valid for 30 days.', color: '#10B981' },
+    { id: 'r2', name: 'Eco Tote Bag', points: 350, category: 'Eco-Products', image: 'IMAGE:reusable-eco-friendly-tote-bag-green', description: 'Premium reusable tote bag made from recycled materials.', color: '#3B82F6' },
+    { id: 'r3', name: 'Plant a Tree', points: 150, category: 'Community', image: 'IMAGE:tree-planting-green-environment', description: 'Sponsor a tree planted in your city in your name.', color: '#059669' },
+    { id: 'r4', name: 'Water Bottle', points: 500, category: 'Eco-Products', image: 'IMAGE:stainless-steel-reusable-water-bottle', description: 'Stainless steel insulated water bottle, 750ml.', color: '#8B5CF6' },
+    { id: 'r5', name: 'Compost Kit', points: 450, category: 'Eco-Products', image: 'IMAGE:home-composting-kit-garden', description: 'Complete home composting starter kit with instructions.', color: '#F59E0B' },
+    { id: 'r6', name: 'Carbon Badge', points: 100, category: 'Badges', image: 'IMAGE:carbon-neutral-sustainability-badge-award', description: 'Digital Carbon Warrior badge for your profile.', color: '#EF4444' }
+  ];
+
+  var WASTE_TYPES = [
+    { id: 'wet', label: 'Wet Waste', icon: 'eco', color: '#10B981' },
+    { id: 'dry', label: 'Dry Waste', icon: 'recycling', color: '#3B82F6' },
+    { id: 'hazardous', label: 'Hazardous', icon: 'warning', color: '#EF4444' },
+    { id: 'ewaste', label: 'E-Waste', icon: 'devices', color: '#8B5CF6' }
+  ];
+
+  var TIMES = ['8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM'];
+
+  var STATUS_CONFIG = {
+    pending: { color: warningColor, bg: '#FEF3C7', label: 'Pending', icon: 'schedule' },
+    confirmed: { color: blueColor, bg: '#DBEAFE', label: 'Confirmed', icon: 'check-circle' },
+    collecting: { color: primaryColor, bg: lightGreen, label: 'In Transit', icon: 'local-shipping' },
+    completed: { color: accentColor, bg: '#D1FAE5', label: 'Completed', icon: 'done-all' },
+    cancelled: { color: dangerColor, bg: '#FEE2E2', label: 'Cancelled', icon: 'cancel' }
+  };
+
+  var SEED_PICKUPS = [
+    { id: 'p1', waste_type: 'wet', waste_label: 'Wet Waste', date: '2025-02-10', time: '10:00 AM', address: '42 Green Avenue, Eco Park', status: 'completed', notes: 'Kitchen and garden waste', photo_uri: '', points_earned: 50, created_at: Date.now() - 86400000 * 3 },
+    { id: 'p2', waste_type: 'dry', waste_label: 'Dry Waste', date: '2025-02-14', time: '2:00 PM', address: '42 Green Avenue, Eco Park', status: 'confirmed', notes: 'Newspapers, cardboard boxes', photo_uri: '', points_earned: 0, created_at: Date.now() - 86400000 },
+    { id: 'p3', waste_type: 'ewaste', waste_label: 'E-Waste', date: '2025-02-18', time: '11:00 AM', address: '42 Green Avenue, Eco Park', status: 'pending', notes: 'Old laptop and chargers', photo_uri: '', points_earned: 0, created_at: Date.now() }
+  ];
+
+  var SEED_REWARDS = [
+    { id: 'rh1', action: 'Pickup Completed', points: 50, redeemed: false, reward_id: '', reward_name: '', created_at: Date.now() - 86400000 * 3 },
+    { id: 'rh2', action: 'Recycling Bonus', points: 30, redeemed: false, reward_id: '', reward_name: '', created_at: Date.now() - 86400000 * 2 },
+    { id: 'rh3', action: 'Education Badge', points: 20, redeemed: false, reward_id: '', reward_name: '', created_at: Date.now() - 86400000 }
+  ];
+
+  var USER_PROFILE = {
+    name: 'Alex Johnson',
+    email: 'alex.johnson@email.com',
+    phone: '+1 555-0123',
+    address: '42 Green Avenue, Eco Park',
+    role: 'Household',
+    joinDate: 'January 2025',
+    avatar: 'IMAGE:eco-friendly-person-green-portrait'
+  };
+  // @end:static-data
+
+  // @section:ThemeContext @depends:[theme]
+  var ThemeContext = React.createContext({
+    theme: { colors: { primary: primaryColor, accent: accentColor, background: backgroundColor, card: cardColor, textPrimary: textPrimary, textSecondary: textSecondary, border: '#D1FAE5', success: '#10B981', error: dangerColor, warning: warningColor } },
+    darkMode: false,
+    toggleDarkMode: function() {}
+  });
+
+  var ThemeProvider = function(props) {
+    var darkModeState = useState(false);
+    var darkMode = darkModeState[0];
+    var setDarkMode = darkModeState[1];
+
+    var lightTheme = useMemo(function() {
+      return {
+        colors: {
+          primary: primaryColor,
+          accent: accentColor,
+          background: backgroundColor,
+          card: cardColor,
+          textPrimary: textPrimary,
+          textSecondary: textSecondary,
+          border: '#D1FAE5',
+          success: primaryColor,
+          error: dangerColor,
+          warning: warningColor,
+          lightGreen: lightGreen
+        }
+      };
+    }, []);
+
+    var darkTheme = useMemo(function() {
+      return {
+        colors: {
+          primary: primaryColor,
+          accent: accentColor,
+          background: '#064E3B',
+          card: '#065F46',
+          textPrimary: '#F0FDF4',
+          textSecondary: '#A7F3D0',
+          border: '#047857',
+          success: primaryColor,
+          error: dangerColor,
+          warning: warningColor,
+          lightGreen: '#047857'
+        }
+      };
+    }, []);
+
+    var theme = darkMode ? darkTheme : lightTheme;
+
+    var toggleDarkMode = useCallback(function() {
+      setDarkMode(function(prev) { return !prev; });
+    }, []);
+
+    var value = useMemo(function() {
+      return { theme: theme, darkMode: darkMode, toggleDarkMode: toggleDarkMode };
+    }, [theme, darkMode, toggleDarkMode]);
+
+    return React.createElement(ThemeContext.Provider, { testID: 'Provider-1', value: value }, props.children);
+  };
+
+  var useTheme = function() { return useContext(ThemeContext); };
+  // @end:ThemeContext
+
+  // @section:DatePickerInput @depends:[imports]
+  var DatePickerInput = function(props) {
+    var parsed = props.value ? props.value.split('-') : null;
+    var nowYear = new Date().getFullYear();
+    var nowMonth = new Date().getMonth() + 1;
+    var nowDay = new Date().getDate();
+    var initYear = parsed ? parseInt(parsed[0], 10) : nowYear;
+    var initMonth = parsed ? parseInt(parsed[1], 10) : nowMonth;
+    var initDay = parsed ? parseInt(parsed[2], 10) : nowDay;
+
+    var showState = useState(false);
+    var showPicker = showState[0];
+    var setShow = showState[1];
+    var yearState = useState(initYear);
+    var selYear = yearState[0];
+    var setSelYear = yearState[1];
+    var monthState = useState(initMonth);
+    var selMonth = monthState[0];
+    var setSelMonth = monthState[1];
+    var dayState = useState(initDay);
+    var selDay = dayState[0];
+    var setSelDay = dayState[1];
+
+    useEffect(function() {
+      var maxDay = new Date(selYear, selMonth, 0).getDate();
+      if (selDay > maxDay) { setSelDay(maxDay); }
+    }, [selYear, selMonth]);
+
+    var pad = function(n) { return n < 10 ? '0' + n : String(n); };
+
+    var handleConfirm = function() {
+      if (props.onChange) {
+        props.onChange(selYear + '-' + pad(selMonth) + '-' + pad(selDay));
+      }
+      setShow(false);
+    };
+
+    var displayValue = props.value
+      ? (pad(selMonth) + '/' + pad(selDay) + '/' + selYear)
+      : (props.placeholder || 'Select date');
+
+    if (Platform.OS === 'web') {
+      return React.createElement('input', { testID: 'input-1', type: 'date',
+        value: props.value || '',
+        onChange: function(e) { if (props.onChange) { props.onChange(e.target.value); } },
+        style: Object.assign({}, {
+          padding: 12, border: '1.5px solid #D1FAE5', borderRadius: 10,
+          fontSize: 15, width: '100%', boxSizing: 'border-box', color: textPrimary,
+          backgroundColor: cardColor, outline: 'none', fontFamily: 'inherit'
+        }, props.style)
+      });
+    }
+
+    var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var years = [];
+    for (var y = nowYear; y <= nowYear + 5; y++) { years.push(y); }
+    var daysInMonth = new Date(selYear, selMonth, 0).getDate();
+    var days = [];
+    for (var d = 1; d <= daysInMonth; d++) { days.push(d); }
+
+    var colStyle = { flex: 1, maxHeight: 180 };
+    var itemStyleFn = function(active) {
+      return { paddingVertical: 10, alignItems: 'center', backgroundColor: active ? lightGreen : 'transparent' };
+    };
+    var itemTextStyleFn = function(active) {
+      return { fontSize: 15, color: active ? accentColor : textPrimary, fontWeight: active ? 'bold' : 'normal' };
+    };
+
+    return React.createElement(View, { testID: 'View-1', componentId: props.componentId },
+      React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-1', onPress: function() { setShow(true); },
+        style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1.5, borderColor: '#D1FAE5', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 13, backgroundColor: cardColor }
+      },
+        React.createElement(Text, { testID: 'Text-1', style: { fontSize: 15, color: props.value ? textPrimary : textSecondary } }, displayValue),
+        React.createElement(MaterialIcons, { testID: 'MaterialIcons-1', name: 'calendar-today', size: 20, color: primaryColor })
+      ),
+      React.createElement(Modal, { testID: 'Modal-1', visible: showPicker, transparent: true, animationType: 'slide', onRequestClose: function() { setShow(false); } },
+        React.createElement(View, { testID: 'View-2', style: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' } },
+          React.createElement(View, { testID: 'View-3', style: { backgroundColor: cardColor, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36 } },
+            React.createElement(Text, { testID: 'Text-2', style: { fontSize: 18, fontWeight: 'bold', textAlign: 'center', marginBottom: 16, color: textPrimary } }, 'Select Pickup Date'),
+            React.createElement(View, { testID: 'View-4', style: { flexDirection: 'row', borderRadius: 12, overflow: 'hidden', backgroundColor: backgroundColor } },
+              React.createElement(ScrollView, { testID: 'ScrollView-1', style: colStyle, showsVerticalScrollIndicator: false },
+                MONTHS.map(function(m, i) {
+                  var active = selMonth === i + 1;
+                  return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-2', key: String(i), onPress: function() { setSelMonth(i + 1); }, style: itemStyleFn(active) },
+                    React.createElement(Text, { testID: 'Text-3', style: itemTextStyleFn(active) }, m));
+                })
+              ),
+              React.createElement(ScrollView, { testID: 'ScrollView-2', style: colStyle, showsVerticalScrollIndicator: false },
+                days.map(function(dd) {
+                  var active = selDay === dd;
+                  return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-3', key: String(dd), onPress: function() { setSelDay(dd); }, style: itemStyleFn(active) },
+                    React.createElement(Text, { testID: 'Text-4', style: itemTextStyleFn(active) }, String(dd)));
+                })
+              ),
+              React.createElement(ScrollView, { testID: 'ScrollView-3', style: colStyle, showsVerticalScrollIndicator: false },
+                years.map(function(yr) {
+                  var active = selYear === yr;
+                  return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-4', key: String(yr), onPress: function() { setSelYear(yr); }, style: itemStyleFn(active) },
+                    React.createElement(Text, { testID: 'Text-5', style: itemTextStyleFn(active) }, String(yr)));
+                })
+              )
+            ),
+            React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-5', onPress: handleConfirm, style: { backgroundColor: primaryColor, borderRadius: 12, padding: 14, alignItems: 'center', marginTop: 16 } },
+              React.createElement(Text, { testID: 'Text-6', style: { color: cardColor, fontSize: 16, fontWeight: 'bold' } }, 'Confirm Date')
+            ),
+            React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-6', onPress: function() { setShow(false); }, style: { padding: 12, alignItems: 'center' } },
+              React.createElement(Text, { testID: 'Text-7', style: { color: textSecondary, fontSize: 15 } }, 'Cancel')
+            )
+          )
+        )
+      )
+    );
+  };
+  // @end:DatePickerInput
+
+  // @section:SchedulePickupModal @depends:[ThemeContext,styles]
+  var SchedulePickupModal = function(props) {
+    var visible = props.visible;
+    var onClose = props.onClose;
+    var onSave = props.onSave;
+    var theme = props.theme;
+    var insetsTop = props.insetsTop;
+    var insetsBottom = props.insetsBottom;
+
+    var cameraHook = useCamera();
+    var takePhoto = cameraHook.takePhoto;
+    var pickImage = cameraHook.pickImage;
+    var photo = cameraHook.photo;
+    var cameraError = cameraHook.error;
+
+    var locationHook = useLocation();
+    var getCurrentLocation = locationHook.getCurrentLocation;
+
+    var typeState = useState('wet');
+    var selectedType = typeState[0];
+    var setSelectedType = typeState[1];
+    var dateState = useState('');
+    var selectedDate = dateState[0];
+    var setSelectedDate = dateState[1];
+    var timeState = useState('');
+    var selectedTime = timeState[0];
+    var setSelectedTime = timeState[1];
+    var addressState = useState('42 Green Avenue, Eco Park');
+    var address = addressState[0];
+    var setAddress = addressState[1];
+    var notesState = useState('');
+    var notes = notesState[0];
+    var setNotes = notesState[1];
+    var locationLoadingState = useState(false);
+    var locationLoading = locationLoadingState[0];
+    var setLocationLoading = locationLoadingState[1];
+    var stepState = useState(1);
+    var currentStep = stepState[0];
+    var setCurrentStep = stepState[1];
+
+    var handleGetLocation = function() {
+      setLocationLoading(true);
+      getCurrentLocation().then(function(result) {
+        setLocationLoading(false);
+        if (result.error) {
+          if (Platform.OS === 'web') { window.alert('Location: ' + result.error); } else { Alert.alert('Location Error', result.error); }
+          return;
+        }
+        setAddress(result.latitude.toFixed(4) + ', ' + result.longitude.toFixed(4) + ' (GPS)');
+      }).catch(function() { setLocationLoading(false); });
+    };
+
+    var handleTakePhoto = function() {
+      takePhoto().then(function(result) {
+        if (result.error) {
+          if (Platform.OS === 'web') { window.alert(result.error); } else { Alert.alert('Camera Error', result.error); }
+        }
+      });
+    };
+
+    var handlePickImage = function() {
+      pickImage({ allowsEditing: true }).then(function(result) {
+        if (result.error) {
+          if (Platform.OS === 'web') { window.alert(result.error); } else { Alert.alert('Gallery Error', result.error); }
+        }
+      });
+    };
+
+    var handleSubmit = function() {
+      if (!selectedDate) {
+        if (Platform.OS === 'web') { window.alert('Please select a pickup date.'); } else { Alert.alert('Missing Info', 'Please select a pickup date.'); }
+        return;
+      }
+      if (!selectedTime) {
+        if (Platform.OS === 'web') { window.alert('Please select a pickup time.'); } else { Alert.alert('Missing Info', 'Please select a pickup time.'); }
+        return;
+      }
+      var wasteType = WASTE_TYPES.find(function(t) { return t.id === selectedType; });
+      var newPickup = {
+        id: 'p' + Date.now(),
+        waste_type: selectedType,
+        waste_label: wasteType ? wasteType.label : 'Waste',
+        date: selectedDate,
+        time: selectedTime,
+        address: address,
+        status: 'pending',
+        notes: notes,
+        photo_uri: photo ? photo.uri : '',
+        points_earned: 0,
+        created_at: Date.now()
+      };
+      onSave(newPickup);
+      setSelectedType('wet');
+      setSelectedDate('');
+      setSelectedTime('');
+      setNotes('');
+      setCurrentStep(1);
+    };
+
+    var handleClose = function() {
+      setCurrentStep(1);
+      setSelectedType('wet');
+      setSelectedDate('');
+      setSelectedTime('');
+      setNotes('');
+      onClose();
+    };
+
+    return React.createElement(Modal, { testID: 'Modal-2', visible: visible, animationType: 'slide', transparent: true, onRequestClose: handleClose },
+      React.createElement(View, { testID: 'View-5', style: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)', marginTop: insetsTop } },
+        React.createElement(View, { testID: 'View-6', style: { backgroundColor: theme.colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '92%', paddingBottom: insetsBottom + 16 }, componentId: 'schedule-modal-content' },
+          React.createElement(View, { testID: 'View-7', style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border } },
+            React.createElement(View, { testID: 'View-8' },
+              React.createElement(Text, { testID: 'Text-8', style: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary } }, 'Schedule Pickup'),
+              React.createElement(Text, { testID: 'Text-9', style: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 } }, 'Step ' + currentStep + ' of 3')
+            ),
+            React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-7', onPress: handleClose, style: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.lightGreen, alignItems: 'center', justifyContent: 'center' }, componentId: 'close-schedule-modal' },
+              React.createElement(MaterialIcons, { testID: 'MaterialIcons-2', name: 'close', size: 20, color: theme.colors.primary })
+            )
+          ),
+          React.createElement(View, { testID: 'View-9', style: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 12 } },
+            [1, 2, 3].map(function(s) {
+              return React.createElement(View, { testID: 'View-10', key: String(s), style: { flex: 1, flexDirection: 'row', alignItems: 'center' } },
+                React.createElement(View, { testID: 'View-11', style: { width: 28, height: 28, borderRadius: 14, backgroundColor: currentStep >= s ? theme.colors.primary : theme.colors.lightGreen, alignItems: 'center', justifyContent: 'center' } },
+                  React.createElement(Text, { testID: 'Text-10', style: { color: currentStep >= s ? cardColor : theme.colors.textSecondary, fontSize: 12, fontWeight: 'bold' } }, String(s))
+                ),
+                s < 3 ? React.createElement(View, { testID: 'View-12', style: { flex: 1, height: 3, backgroundColor: currentStep > s ? theme.colors.primary : theme.colors.lightGreen, marginHorizontal: 4 } }) : null
+              );
+            })
+          ),
+          React.createElement(ScrollView, { testID: 'ScrollView-4', style: { flex: 1 }, contentContainerStyle: { paddingHorizontal: 20, paddingBottom: 20 } },
+            currentStep === 1 ? React.createElement(View, { testID: 'View-13' },
+              React.createElement(Text, { testID: 'Text-11', style: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 12 } }, 'Select Waste Type'),
+              React.createElement(View, { testID: 'View-14', style: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } },
+                WASTE_TYPES.map(function(t) {
+                  var isSelected = selectedType === t.id;
+                  return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-8', key: t.id,
+                    onPress: function() { setSelectedType(t.id); },
+                    style: { width: '47%', padding: 14, borderRadius: 14, borderWidth: 2, borderColor: isSelected ? t.color : theme.colors.border, backgroundColor: isSelected ? t.color + '18' : theme.colors.card, alignItems: 'center', marginBottom: 10 },
+                    componentId: 'waste-type-' + t.id
+                  },
+                    React.createElement(MaterialIcons, { testID: 'MaterialIcons-3', name: t.icon, size: 28, color: t.color }),
+                    React.createElement(Text, { testID: 'Text-12', style: { fontSize: 13, fontWeight: '600', color: isSelected ? t.color : theme.colors.textPrimary, marginTop: 6, textAlign: 'center' } }, t.label)
+                  );
+                })
+              ),
+              React.createElement(Text, { testID: 'Text-13', style: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginTop: 16, marginBottom: 12 } }, 'Pickup Date'),
+              React.createElement(DatePickerInput, { testID: 'DatePickerInput-1', value: selectedDate, onChange: setSelectedDate, placeholder: 'Choose pickup date', componentId: 'pickup-date-input' }),
+              React.createElement(Text, { testID: 'Text-14', style: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginTop: 16, marginBottom: 12 } }, 'Preferred Time'),
+              React.createElement(View, { testID: 'View-15', style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } },
+                TIMES.map(function(t) {
+                  var isSelected = selectedTime === t;
+                  return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-9', key: t,
+                    onPress: function() { setSelectedTime(t); },
+                    style: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5, borderColor: isSelected ? theme.colors.primary : theme.colors.border, backgroundColor: isSelected ? theme.colors.primary : theme.colors.card, marginBottom: 8 },
+                    componentId: 'time-' + t
+                  },
+                    React.createElement(Text, { testID: 'Text-15', style: { fontSize: 13, color: isSelected ? cardColor : theme.colors.textPrimary, fontWeight: isSelected ? '600' : '400' } }, t)
+                  );
+                })
+              )
+            ) : currentStep === 2 ? React.createElement(View, { testID: 'View-16' },
+              React.createElement(Text, { testID: 'Text-16', style: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 12 } }, 'Pickup Address'),
+              React.createElement(View, { testID: 'View-17', style: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 } },
+                React.createElement(TextInput, { testID: 'TextInput-1', value: address,
+                  onChangeText: setAddress,
+                  placeholder: 'Enter your address',
+                  multiline: true,
+                  numberOfLines: 3,
+                  textAlignVertical: 'top',
+                  style: { flex: 1, borderWidth: 1.5, borderColor: theme.colors.border, borderRadius: 12, padding: 12, fontSize: 14, color: theme.colors.textPrimary, backgroundColor: theme.colors.card, minHeight: 80 },
+                  componentId: 'address-input'
+                }),
+                React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-10', onPress: handleGetLocation,
+                  style: { padding: 12, borderRadius: 12, backgroundColor: lightGreen, alignItems: 'center', justifyContent: 'center' },
+                  componentId: 'get-location-btn'
+                },
+                  locationLoading
+                    ? React.createElement(ActivityIndicator, { testID: 'ActivityIndicator-1', size: 'small', color: primaryColor })
+                    : React.createElement(MaterialIcons, { testID: 'MaterialIcons-4', name: 'my-location', size: 22, color: primaryColor })
+                )
+              ),
+              React.createElement(Text, { testID: 'Text-17', style: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 12 } }, 'Additional Notes'),
+              React.createElement(TextInput, { testID: 'TextInput-2', value: notes,
+                onChangeText: setNotes,
+                placeholder: 'Any special instructions or notes...',
+                multiline: true,
+                numberOfLines: 4,
+                textAlignVertical: 'top',
+                style: { borderWidth: 1.5, borderColor: theme.colors.border, borderRadius: 12, padding: 12, fontSize: 14, color: theme.colors.textPrimary, backgroundColor: theme.colors.card, minHeight: 100 },
+                componentId: 'notes-input'
+              })
+            ) : React.createElement(View, { testID: 'View-18' },
+              React.createElement(Text, { testID: 'Text-18', style: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 12 } }, 'Upload Waste Photo (Optional)'),
+              React.createElement(View, { testID: 'View-19', style: { flexDirection: 'row', gap: 12, marginBottom: 16 } },
+                React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-11', onPress: handleTakePhoto,
+                  style: { flex: 1, padding: 16, borderRadius: 14, borderWidth: 1.5, borderColor: theme.colors.border, borderStyle: 'dashed', alignItems: 'center', backgroundColor: theme.colors.card },
+                  componentId: 'take-photo-btn'
+                },
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-5', name: 'camera-alt', size: 28, color: theme.colors.primary }),
+                  React.createElement(Text, { testID: 'Text-19', style: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 6 } }, 'Take Photo')
+                ),
+                React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-12', onPress: handlePickImage,
+                  style: { flex: 1, padding: 16, borderRadius: 14, borderWidth: 1.5, borderColor: theme.colors.border, borderStyle: 'dashed', alignItems: 'center', backgroundColor: theme.colors.card },
+                  componentId: 'pick-image-btn'
+                },
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-6', name: 'photo-library', size: 28, color: blueColor }),
+                  React.createElement(Text, { testID: 'Text-20', style: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 6 } }, 'Gallery')
+                )
+              ),
+              photo ? React.createElement(Image, { testID: 'Image-1', source: { uri: photo.uri },
+                style: { width: '100%', height: 200, borderRadius: 14, backgroundColor: lightGreen },
+                resizeMode: 'cover',
+                componentId: 'waste-photo-preview'
+              }) : React.createElement(View, { testID: 'View-20', style: { padding: 20, borderRadius: 14, backgroundColor: theme.colors.lightGreen, alignItems: 'center' } },
+                React.createElement(MaterialIcons, { testID: 'MaterialIcons-7', name: 'photo-camera', size: 40, color: theme.colors.primary }),
+                React.createElement(Text, { testID: 'Text-21', style: { color: theme.colors.textSecondary, marginTop: 8, fontSize: 13 } }, 'No photo taken yet')
+              ),
+              cameraError ? React.createElement(Text, { testID: 'Text-22', style: { color: dangerColor, fontSize: 12, marginTop: 8 } }, cameraError) : null,
+              React.createElement(View, { testID: 'View-21', style: { marginTop: 20, padding: 16, borderRadius: 14, backgroundColor: lightGreen } },
+                React.createElement(Text, { testID: 'Text-23', style: { fontSize: 14, fontWeight: '700', color: textPrimary, marginBottom: 8 } }, 'Pickup Summary'),
+                React.createElement(View, { testID: 'View-22', style: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 } },
+                  React.createElement(Text, { testID: 'Text-24', style: { fontSize: 13, color: textSecondary } }, 'Waste Type:'),
+                  React.createElement(Text, { testID: 'Text-25', style: { fontSize: 13, fontWeight: '600', color: textPrimary } }, WASTE_TYPES.find(function(t) { return t.id === selectedType; }) ? WASTE_TYPES.find(function(t) { return t.id === selectedType; }).label : '')
+                ),
+                React.createElement(View, { testID: 'View-23', style: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 } },
+                  React.createElement(Text, { testID: 'Text-26', style: { fontSize: 13, color: textSecondary } }, 'Date:'),
+                  React.createElement(Text, { testID: 'Text-27', style: { fontSize: 13, fontWeight: '600', color: textPrimary } }, selectedDate || 'Not set')
+                ),
+                React.createElement(View, { testID: 'View-24', style: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 } },
+                  React.createElement(Text, { testID: 'Text-28', style: { fontSize: 13, color: textSecondary } }, 'Time:'),
+                  React.createElement(Text, { testID: 'Text-29', style: { fontSize: 13, fontWeight: '600', color: textPrimary } }, selectedTime || 'Not set')
+                ),
+                React.createElement(View, { testID: 'View-25', style: { flexDirection: 'row', justifyContent: 'space-between' } },
+                  React.createElement(Text, { testID: 'Text-30', style: { fontSize: 13, color: textSecondary } }, 'Points:'),
+                  React.createElement(Text, { testID: 'Text-31', style: { fontSize: 13, fontWeight: '700', color: primaryColor } }, '+50 pts')
+                )
+              )
+            )
+          ),
+          React.createElement(View, { testID: 'View-26', style: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingTop: 12 } },
+            currentStep > 1 ? React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-13', onPress: function() { setCurrentStep(function(p) { return p - 1; }); },
+              style: { flex: 1, padding: 14, borderRadius: 14, borderWidth: 1.5, borderColor: primaryColor, alignItems: 'center' },
+              componentId: 'prev-step-btn'
+            },
+              React.createElement(Text, { testID: 'Text-32', style: { color: primaryColor, fontWeight: '600', fontSize: 15 } }, 'Back')
+            ) : null,
+            React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-14', onPress: currentStep < 3 ? function() { setCurrentStep(function(p) { return p + 1; }); } : handleSubmit,
+              style: { flex: 2, padding: 14, borderRadius: 14, backgroundColor: primaryColor, alignItems: 'center' },
+              componentId: 'next-step-btn'
+            },
+              React.createElement(Text, { testID: 'Text-33', style: { color: cardColor, fontWeight: 'bold', fontSize: 15 } }, currentStep < 3 ? 'Continue' : 'Confirm Pickup')
+            )
+          )
+        )
+      )
+    );
+  };
+  // @end:SchedulePickupModal
+
+  // @section:HomeScreen-state @depends:[ThemeContext]
+  var useHomeScreenState = function() {
+    var themeCtx = useTheme();
+    var theme = themeCtx.theme;
+    var pickupsQuery = useQuery('pickups');
+    var rawPickups = pickupsQuery.data;
+    var pickupsLoading = pickupsQuery.loading;
+    var pickupsRefetch = pickupsQuery.refetch;
+    var rewardsQuery = useQuery('user_rewards');
+    var rawRewards = rewardsQuery.data;
+    var rewardsRefetch = rewardsQuery.refetch;
+    var showScheduleState = useState(false);
+    var showSchedule = showScheduleState[0];
+    var setShowSchedule = showScheduleState[1];
+    var insertPickup = useMutation('pickups', 'insert');
+    var mutatePickup = insertPickup.mutate;
+    var insertReward = useMutation('user_rewards', 'insert');
+    var mutateReward = insertReward.mutate;
+
+    var pickups = (rawPickups && rawPickups.length > 0) ? rawPickups : SEED_PICKUPS;
+    var rewards = (rawRewards && rawRewards.length > 0) ? rawRewards : SEED_REWARDS;
+    var totalPoints = rewards.reduce(function(sum, r) { return sum + (r.points || 0); }, 0);
+    var completedPickups = pickups.filter(function(p) { return p.status === 'completed'; }).length;
+    var pendingPickups = pickups.filter(function(p) { return p.status === 'pending' || p.status === 'confirmed'; }).length;
+
+    return {
+      theme: theme, pickups: pickups, rewards: rewards, totalPoints: totalPoints,
+      completedPickups: completedPickups, pendingPickups: pendingPickups,
+      showSchedule: showSchedule, setShowSchedule: setShowSchedule, pickupsLoading: pickupsLoading,
+      mutatePickup: mutatePickup, mutateReward: mutateReward, pickupsRefetch: pickupsRefetch, rewardsRefetch: rewardsRefetch
+    };
+  };
+  // @end:HomeScreen-state
+
+  // @section:HomeScreen @depends:[HomeScreen-state,SchedulePickupModal,ThemeContext,styles]
+  var HomeScreen = function(props) {
+    var navigation = props.navigation;
+    var state = useHomeScreenState();
+    var theme = state.theme;
+    var insets = useSafeAreaInsets();
+    var scrollBottomPadding = Platform.OS === 'web' ? WEB_TAB_MENU_PADDING : (TAB_MENU_HEIGHT + insets.bottom + SCROLL_EXTRA_PADDING);
+
+    var handleSavePickup = function(newPickup) {
+      state.mutatePickup(newPickup).then(function() {
+        state.pickupsRefetch();
+        state.mutateReward({ id: 'rh' + Date.now(), action: 'Pickup Scheduled', points: 20, redeemed: false, reward_id: '', reward_name: '', created_at: Date.now() }).then(function() {
+          state.rewardsRefetch();
+        });
+        state.setShowSchedule(false);
+        if (Platform.OS === 'web') { window.alert('Pickup scheduled! You earned 20 bonus points.'); } else { Alert.alert('Pickup Scheduled!', 'Your pickup is confirmed. You earned 20 bonus points!', [{ text: 'Great!' }]); }
+      }).catch(function(err) {
+        if (Platform.OS === 'web') { window.alert('Error: ' + (err.message || 'Could not schedule.')); } else { Alert.alert('Error', err.message || 'Could not schedule pickup.'); }
+      });
+    };
+
+    var recentPickup = state.pickups.length > 0 ? state.pickups[0] : null;
+    var recentStatus = recentPickup ? (STATUS_CONFIG[recentPickup.status] || STATUS_CONFIG['pending']) : null;
+
+    return React.createElement(View, { testID: 'View-27', style: { flex: 1, backgroundColor: theme.colors.background }, componentId: 'home-screen' },
+      React.createElement(View, { testID: 'View-28', style: { backgroundColor: theme.colors.primary, paddingTop: insets.top + 16, paddingBottom: 24, paddingHorizontal: 20 } },
+        React.createElement(View, { testID: 'View-29', style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 } },
+          React.createElement(View, { testID: 'View-30' },
+            React.createElement(Text, { testID: 'Text-34', style: { fontSize: 13, color: mediumGreen, fontWeight: '500' } }, 'Welcome back,'),
+            React.createElement(Text, { testID: 'Text-35', style: { fontSize: 22, fontWeight: 'bold', color: cardColor } }, USER_PROFILE.name)
+          ),
+          React.createElement(View, { testID: 'View-31', style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
+            React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-15', style: { width: 42, height: 42, borderRadius: 21, backgroundColor: accentColor, alignItems: 'center', justifyContent: 'center' }, componentId: 'notif-btn' },
+              React.createElement(MaterialIcons, { testID: 'MaterialIcons-8', name: 'notifications', size: 22, color: cardColor })
+            ),
+            React.createElement(View, { testID: 'View-32', style: { width: 42, height: 42, borderRadius: 21, backgroundColor: cardColor, alignItems: 'center', justifyContent: 'center' }, componentId: 'avatar-container' },
+              React.createElement(MaterialIcons, { testID: 'MaterialIcons-9', name: 'person', size: 24, color: primaryColor })
+            )
+          )
+        ),
+        React.createElement(View, { testID: 'View-33', style: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 16, padding: 14, gap: 16 } },
+          React.createElement(View, { testID: 'View-34', style: { flex: 1, alignItems: 'center' }, componentId: 'stat-completed' },
+            React.createElement(Text, { testID: 'Text-36', style: { fontSize: 26, fontWeight: 'bold', color: cardColor } }, String(state.completedPickups)),
+            React.createElement(Text, { testID: 'Text-37', style: { fontSize: 11, color: mediumGreen, textAlign: 'center' } }, 'Pickups Done')
+          ),
+          React.createElement(View, { testID: 'View-35', style: { width: 1, backgroundColor: 'rgba(255,255,255,0.3)' } }),
+          React.createElement(View, { testID: 'View-36', style: { flex: 1, alignItems: 'center' }, componentId: 'stat-points' },
+            React.createElement(Text, { testID: 'Text-38', style: { fontSize: 26, fontWeight: 'bold', color: cardColor } }, String(state.totalPoints)),
+            React.createElement(Text, { testID: 'Text-39', style: { fontSize: 11, color: mediumGreen, textAlign: 'center' } }, 'Reward Pts')
+          ),
+          React.createElement(View, { testID: 'View-37', style: { width: 1, backgroundColor: 'rgba(255,255,255,0.3)' } }),
+          React.createElement(View, { testID: 'View-38', style: { flex: 1, alignItems: 'center' }, componentId: 'stat-pending' },
+            React.createElement(Text, { testID: 'Text-40', style: { fontSize: 26, fontWeight: 'bold', color: cardColor } }, String(state.pendingPickups)),
+            React.createElement(Text, { testID: 'Text-41', style: { fontSize: 11, color: mediumGreen, textAlign: 'center' } }, 'Scheduled')
+          )
+        )
+      ),
+      React.createElement(ScrollView, { testID: 'ScrollView-5', style: { flex: 1 }, contentContainerStyle: { paddingTop: 20, paddingBottom: scrollBottomPadding, paddingHorizontal: 16 }, showsVerticalScrollIndicator: false },
+        React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-16', onPress: function() { state.setShowSchedule(true); },
+          style: { backgroundColor: accentColor, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', marginBottom: 20, shadowColor: accentColor, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10, elevation: 6 },
+          componentId: 'schedule-pickup-cta'
+        },
+          React.createElement(View, { testID: 'View-39', style: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center', marginRight: 14 } },
+            React.createElement(MaterialIcons, { testID: 'MaterialIcons-10', name: 'add-circle', size: 28, color: cardColor })
+          ),
+          React.createElement(View, { testID: 'View-40', style: { flex: 1 } },
+            React.createElement(Text, { testID: 'Text-42', style: { fontSize: 16, fontWeight: 'bold', color: cardColor } }, 'Schedule a Pickup'),
+            React.createElement(Text, { testID: 'Text-43', style: { fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 2 } }, 'Request waste collection now')
+          ),
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-11', name: 'arrow-forward-ios', size: 18, color: cardColor })
+        ),
+        React.createElement(Text, { testID: 'Text-44', style: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 14 }, componentId: 'quick-actions-title' }, 'Quick Actions'),
+        React.createElement(View, { testID: 'View-41', style: { flexDirection: 'row', gap: 12, marginBottom: 20 } },
+          [
+            { icon: 'recycling', label: 'My Pickups', color: blueColor, bg: '#DBEAFE', nav: 'Pickups' },
+            { icon: 'school', label: 'Learn', color: purpleColor, bg: '#EDE9FE', nav: 'Education' },
+            { icon: 'stars', label: 'Rewards', color: warningColor, bg: '#FEF3C7', nav: 'Rewards' },
+            { icon: 'person', label: 'Profile', color: '#10B981', bg: lightGreen, nav: 'Profile' }
+          ].map(function(action) {
+            return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-17', key: action.nav,
+              onPress: function() { navigation.navigate(action.nav); },
+              style: { flex: 1, alignItems: 'center', padding: 14, borderRadius: 16, backgroundColor: action.bg },
+              componentId: 'quick-' + action.nav
+            },
+              React.createElement(MaterialIcons, { testID: 'MaterialIcons-12', name: action.icon, size: 26, color: action.color }),
+              React.createElement(Text, { testID: 'Text-45', style: { fontSize: 11, fontWeight: '600', color: textPrimary, marginTop: 6, textAlign: 'center' } }, action.label)
+            );
+          })
+        ),
+        recentPickup ? React.createElement(View, { testID: 'View-42', style: { marginBottom: 20 } },
+          React.createElement(Text, { testID: 'Text-46', style: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 12 } }, 'Recent Pickup'),
+          React.createElement(View, { testID: 'View-43', style: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 }, componentId: 'recent-pickup-card' },
+            React.createElement(View, { testID: 'View-44', style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } },
+              React.createElement(View, { testID: 'View-45', style: { flexDirection: 'row', alignItems: 'center' } },
+                React.createElement(View, { testID: 'View-46', style: { width: 44, height: 44, borderRadius: 22, backgroundColor: lightGreen, alignItems: 'center', justifyContent: 'center', marginRight: 12 } },
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-13', name: WASTE_TYPES.find(function(t) { return t.id === recentPickup.waste_type; }) ? WASTE_TYPES.find(function(t) { return t.id === recentPickup.waste_type; }).icon : 'delete', size: 22, color: primaryColor })
+                ),
+                React.createElement(View, { testID: 'View-47' },
+                  React.createElement(Text, { testID: 'Text-47', style: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary } }, recentPickup.waste_label),
+                  React.createElement(Text, { testID: 'Text-48', style: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 } }, recentPickup.date + ' · ' + recentPickup.time)
+                )
+              ),
+              React.createElement(View, { testID: 'View-48', style: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: recentStatus ? recentStatus.bg : lightGreen } },
+                React.createElement(Text, { testID: 'Text-49', style: { fontSize: 11, fontWeight: '700', color: recentStatus ? recentStatus.color : primaryColor } }, recentStatus ? recentStatus.label : 'Pending')
+              )
+            ),
+            React.createElement(View, { testID: 'View-49', style: { flexDirection: 'row', alignItems: 'center', marginTop: 10 } },
+              React.createElement(MaterialIcons, { testID: 'MaterialIcons-14', name: 'location-on', size: 14, color: theme.colors.textSecondary }),
+              React.createElement(Text, { testID: 'Text-50', style: { fontSize: 12, color: theme.colors.textSecondary, marginLeft: 4, flex: 1 } }, recentPickup.address)
+            )
+          )
+        ) : null,
+        React.createElement(Text, { testID: 'Text-51', style: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 14 } }, 'Waste Categories'),
+        React.createElement(View, { testID: 'View-50', style: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 20 } },
+          WASTE_CATEGORIES.map(function(cat) {
+            return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-18', key: cat.id,
+              onPress: function() { navigation.navigate('EducationDetail', { categoryId: cat.id }); },
+              style: { width: '47%', backgroundColor: cat.bgColor, borderRadius: 16, padding: 16 },
+              componentId: 'cat-' + cat.id
+            },
+              React.createElement(View, { testID: 'View-51', style: { width: 40, height: 40, borderRadius: 20, backgroundColor: cat.color + '25', alignItems: 'center', justifyContent: 'center', marginBottom: 10 } },
+                React.createElement(MaterialIcons, { testID: 'MaterialIcons-15', name: cat.icon, size: 22, color: cat.color })
+              ),
+              React.createElement(Text, { testID: 'Text-52', style: { fontSize: 13, fontWeight: '700', color: textPrimary } }, cat.name),
+              React.createElement(Text, { testID: 'Text-53', style: { fontSize: 11, color: textSecondary, marginTop: 4 } }, cat.examples.slice(0, 2).join(', '))
+            );
+          })
+        ),
+        React.createElement(View, { testID: 'View-52', style: { backgroundColor: primaryColor, borderRadius: 18, padding: 20, marginBottom: 10, flexDirection: 'row', alignItems: 'center' }, componentId: 'impact-banner' },
+          React.createElement(View, { testID: 'View-53', style: { flex: 1 } },
+            React.createElement(Text, { testID: 'Text-54', style: { fontSize: 13, color: mediumGreen, fontWeight: '500' } }, 'Your Impact'),
+            React.createElement(Text, { testID: 'Text-55', style: { fontSize: 18, fontWeight: 'bold', color: cardColor, marginTop: 4 } }, 'One Link. Clean Earth.'),
+            React.createElement(Text, { testID: 'Text-56', style: { fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 4 } }, 'Better Tomorrow.')
+          ),
+          React.createElement(View, { testID: 'View-54', style: { alignItems: 'center' } },
+            React.createElement(MaterialIcons, { testID: 'MaterialIcons-16', name: 'park', size: 50, color: 'rgba(255,255,255,0.4)' })
+          )
+        )
+      ),
+      React.createElement(SchedulePickupModal, { testID: 'SchedulePickupModal-1', visible: state.showSchedule,
+        onClose: function() { state.setShowSchedule(false); },
+        onSave: handleSavePickup,
+        theme: theme,
+        insetsTop: insets.top,
+        insetsBottom: insets.bottom
+      })
+    );
+  };
+  // @end:HomeScreen
+
+  // @section:PickupsScreen @depends:[ThemeContext,styles]
+  var PickupsScreen = function(props) {
+    var navigation = props.navigation;
+    var themeCtx = useTheme();
+    var theme = themeCtx.theme;
+    var insets = useSafeAreaInsets();
+    var scrollBottomPadding = Platform.OS === 'web' ? WEB_TAB_MENU_PADDING : (TAB_MENU_HEIGHT + insets.bottom + SCROLL_EXTRA_PADDING);
+
+    var pickupsQuery = useQuery('pickups');
+    var rawPickups = pickupsQuery.data;
+    var pickupsLoading = pickupsQuery.loading;
+    var pickupsRefetch = pickupsQuery.refetch;
+    var updatePickup = useMutation('pickups', 'update');
+    var mutateUpdate = updatePickup.mutate;
+    var rewardsQuery = useQuery('user_rewards');
+    var rewardsRefetch = rewardsQuery.refetch;
+    var insertReward = useMutation('user_rewards', 'insert');
+    var mutateReward = insertReward.mutate;
+    var filterState = useState('all');
+    var activeFilter = filterState[0];
+    var setActiveFilter = filterState[1];
+
+    var pickups = (rawPickups && rawPickups.length > 0) ? rawPickups : SEED_PICKUPS;
+    var filteredPickups = activeFilter === 'all' ? pickups : pickups.filter(function(p) { return p.status === activeFilter; });
+
+    var handleMarkComplete = function(pickup) {
+      mutateUpdate({ id: pickup.id, data: { status: 'completed', points_earned: 50 } }).then(function() {
+        mutateReward({ id: 'rh' + Date.now(), action: 'Pickup Completed', points: 50, redeemed: false, reward_id: '', reward_name: '', created_at: Date.now() }).then(function() {
+          rewardsRefetch();
+        });
+        pickupsRefetch();
+        if (Platform.OS === 'web') { window.alert('Pickup marked as completed! +50 points earned.'); } else { Alert.alert('Completed!', 'Pickup marked as done. You earned 50 points!'); }
+      }).catch(function(err) {
+        if (Platform.OS === 'web') { window.alert('Error: ' + (err.message || 'Failed to update.')); } else { Alert.alert('Error', err.message || 'Failed to update.'); }
+      });
+    };
+
+    var shareHook = useShare();
+    var shareAction = shareHook.share;
+
+    var handleShare = function(pickup) {
+      shareAction({ message: 'I just scheduled a ' + pickup.waste_label + ' pickup via WasteLink! Doing my part for a cleaner Earth. #WasteLink #GreenFuture' }).then(function(result) {
+        if (result && result.error) {
+          if (Platform.OS === 'web') { window.alert(result.error); } else { Alert.alert('Share Error', result.error); }
+        }
+      });
+    };
+
+    var FILTERS = [
+      { id: 'all', label: 'All' },
+      { id: 'pending', label: 'Pending' },
+      { id: 'confirmed', label: 'Confirmed' },
+      { id: 'completed', label: 'Done' }
+    ];
+
+    return React.createElement(View, { testID: 'View-55', style: { flex: 1, backgroundColor: theme.colors.background }, componentId: 'pickups-screen' },
+      React.createElement(View, { testID: 'View-56', style: { backgroundColor: theme.colors.primary, paddingTop: insets.top + 12, paddingBottom: 16, paddingHorizontal: 20 } },
+        React.createElement(Text, { testID: 'Text-57', style: { fontSize: 22, fontWeight: 'bold', color: cardColor }, componentId: 'pickups-title' }, 'My Pickups'),
+        React.createElement(Text, { testID: 'Text-58', style: { fontSize: 13, color: mediumGreen } }, 'Manage your waste collection requests')
+      ),
+      React.createElement(View, { testID: 'View-57', style: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, gap: 8 } },
+        FILTERS.map(function(f) {
+          var isActive = activeFilter === f.id;
+          return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-19', key: f.id,
+            onPress: function() { setActiveFilter(f.id); },
+            style: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20, backgroundColor: isActive ? theme.colors.primary : theme.colors.card, borderWidth: 1.5, borderColor: isActive ? theme.colors.primary : theme.colors.border },
+            componentId: 'filter-' + f.id
+          },
+            React.createElement(Text, { testID: 'Text-59', style: { fontSize: 13, fontWeight: '600', color: isActive ? cardColor : theme.colors.textSecondary } }, f.label)
+          );
+        })
+      ),
+      pickupsLoading ? React.createElement(ActivityIndicator, { testID: 'ActivityIndicator-2', style: { flex: 1, marginTop: 40 }, size: 'large', color: primaryColor, componentId: 'pickups-loading' }) :
+        filteredPickups.length === 0 ? React.createElement(View, { testID: 'View-58', style: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 100 }, componentId: 'no-pickups' },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-17', name: 'local-shipping', size: 70, color: mediumGreen }),
+          React.createElement(Text, { testID: 'Text-60', style: { fontSize: 18, fontWeight: '700', color: textPrimary, marginTop: 16 } }, 'No Pickups Found'),
+          React.createElement(Text, { testID: 'Text-61', style: { fontSize: 14, color: textSecondary, marginTop: 8, textAlign: 'center' } }, 'Schedule your first pickup from the home screen')
+        ) :
+        React.createElement(FlatList, { testID: 'FlatList-1', data: filteredPickups,
+          keyExtractor: function(item) { return item.id; },
+          contentContainerStyle: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: scrollBottomPadding },
+          renderItem: function(itemData) {
+            var pickup = itemData.item;
+            var sc = STATUS_CONFIG[pickup.status] || STATUS_CONFIG['pending'];
+            var wasteType = WASTE_TYPES.find(function(t) { return t.id === pickup.waste_type; });
+            return React.createElement(View, { testID: 'View-59', style: { backgroundColor: theme.colors.card, borderRadius: 18, padding: 16, marginBottom: 14, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.07, shadowRadius: 8, elevation: 3 },
+              componentId: 'pickup-card-' + pickup.id
+            },
+              React.createElement(View, { testID: 'View-60', style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 } },
+                React.createElement(View, { testID: 'View-61', style: { flexDirection: 'row', alignItems: 'center' } },
+                  React.createElement(View, { testID: 'View-62', style: { width: 46, height: 46, borderRadius: 23, backgroundColor: wasteType ? wasteType.color + '20' : lightGreen, alignItems: 'center', justifyContent: 'center', marginRight: 12 } },
+                    React.createElement(MaterialIcons, { testID: 'MaterialIcons-18', name: wasteType ? wasteType.icon : 'delete', size: 24, color: wasteType ? wasteType.color : primaryColor })
+                  ),
+                  React.createElement(View, { testID: 'View-63' },
+                    React.createElement(Text, { testID: 'Text-62', style: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary } }, pickup.waste_label),
+                    React.createElement(Text, { testID: 'Text-63', style: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 } }, pickup.date + ' at ' + pickup.time)
+                  )
+                ),
+                React.createElement(View, { testID: 'View-64', style: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: sc.bg } },
+                  React.createElement(Text, { testID: 'Text-64', style: { fontSize: 11, fontWeight: '700', color: sc.color } }, sc.label)
+                )
+              ),
+              React.createElement(View, { testID: 'View-65', style: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 } },
+                React.createElement(MaterialIcons, { testID: 'MaterialIcons-19', name: 'location-on', size: 14, color: theme.colors.textSecondary }),
+                React.createElement(Text, { testID: 'Text-65', style: { fontSize: 12, color: theme.colors.textSecondary, marginLeft: 4, flex: 1 } }, pickup.address)
+              ),
+              pickup.notes ? React.createElement(Text, { testID: 'Text-66', style: { fontSize: 12, color: theme.colors.textSecondary, fontStyle: 'italic', marginBottom: 10 } }, '"' + pickup.notes + '"') : null,
+              React.createElement(View, { testID: 'View-66', style: { flexDirection: 'row', gap: 10 } },
+                pickup.status !== 'completed' && pickup.status !== 'cancelled' ? React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-20', onPress: function() { handleMarkComplete(pickup); },
+                  style: { flex: 1, padding: 10, borderRadius: 10, backgroundColor: lightGreen, alignItems: 'center' },
+                  componentId: 'complete-' + pickup.id
+                },
+                  React.createElement(Text, { testID: 'Text-67', style: { fontSize: 12, fontWeight: '700', color: accentColor } }, 'Mark Done')
+                ) : null,
+                React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-21', onPress: function() { handleShare(pickup); },
+                  style: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center' },
+                  componentId: 'share-' + pickup.id
+                },
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-20', name: 'share', size: 18, color: primaryColor })
+                ),
+                React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-22', onPress: function() { navigation.navigate('PickupDetail', { pickupId: pickup.id }); },
+                  style: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center' },
+                  componentId: 'detail-' + pickup.id
+                },
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-21', name: 'arrow-forward', size: 18, color: primaryColor })
+                )
+              )
+            );
+          }
+        })
+    );
+  };
+  // @end:PickupsScreen
+
+  // @section:EducationScreen @depends:[ThemeContext,styles]
+  var EducationScreen = function(props) {
+    var navigation = props.navigation;
+    var themeCtx = useTheme();
+    var theme = themeCtx.theme;
+    var insets = useSafeAreaInsets();
+    var scrollBottomPadding = Platform.OS === 'web' ? WEB_TAB_MENU_PADDING : (TAB_MENU_HEIGHT + insets.bottom + SCROLL_EXTRA_PADDING);
+
+    var TIPS = [
+      { icon: 'recycling', text: 'Segregate waste at source for effective recycling', color: primaryColor },
+      { icon: 'compost', text: 'Compost wet waste to enrich your garden soil', color: '#795548' },
+      { icon: 'water-drop', text: 'Reduce plastic use by switching to reusable bags', color: blueColor },
+      { icon: 'forest', text: 'Plant one tree for every 50 kg of waste recycled', color: accentColor }
+    ];
+
+    return React.createElement(View, { testID: 'View-67', style: { flex: 1, backgroundColor: theme.colors.background }, componentId: 'education-screen' },
+      React.createElement(View, { testID: 'View-68', style: { backgroundColor: purpleColor, paddingTop: insets.top + 12, paddingBottom: 20, paddingHorizontal: 20 } },
+        React.createElement(Text, { testID: 'Text-68', style: { fontSize: 22, fontWeight: 'bold', color: cardColor }, componentId: 'edu-title' }, 'Waste Education'),
+        React.createElement(Text, { testID: 'Text-69', style: { fontSize: 13, color: '#DDD6FE', marginTop: 2 } }, 'Learn proper waste segregation')
+      ),
+      React.createElement(ScrollView, { testID: 'ScrollView-6', style: { flex: 1 }, contentContainerStyle: { paddingTop: 20, paddingBottom: scrollBottomPadding, paddingHorizontal: 16 }, showsVerticalScrollIndicator: false },
+        React.createElement(Text, { testID: 'Text-70', style: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 14 } }, 'Waste Categories'),
+        React.createElement(View, { testID: 'View-69', style: { gap: 14, marginBottom: 24 } },
+          WASTE_CATEGORIES.map(function(cat) {
+            return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-23', key: cat.id,
+              onPress: function() { navigation.navigate('EducationDetail', { categoryId: cat.id }); },
+              style: { backgroundColor: theme.colors.card, borderRadius: 18, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.07, shadowRadius: 8, elevation: 3 },
+              componentId: 'edu-cat-' + cat.id
+            },
+              React.createElement(View, { testID: 'View-70', style: { height: 6, backgroundColor: cat.color } }),
+              React.createElement(View, { testID: 'View-71', style: { padding: 16 } },
+                React.createElement(View, { testID: 'View-72', style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } },
+                  React.createElement(View, { testID: 'View-73', style: { flexDirection: 'row', alignItems: 'center' } },
+                    React.createElement(View, { testID: 'View-74', style: { width: 48, height: 48, borderRadius: 24, backgroundColor: cat.bgColor, alignItems: 'center', justifyContent: 'center', marginRight: 14 } },
+                      React.createElement(MaterialIcons, { testID: 'MaterialIcons-22', name: cat.icon, size: 24, color: cat.color })
+                    ),
+                    React.createElement(View, { testID: 'View-75' },
+                      React.createElement(Text, { testID: 'Text-71', style: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary } }, cat.name),
+                      React.createElement(Text, { testID: 'Text-72', style: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 } }, cat.examples.slice(0, 3).join(' · '))
+                    )
+                  ),
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-23', name: 'chevron-right', size: 24, color: cat.color })
+                ),
+                React.createElement(Text, { testID: 'Text-73', style: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 10, lineHeight: 18 } }, cat.description),
+                React.createElement(View, { testID: 'View-76', style: { flexDirection: 'row', gap: 8, marginTop: 10 } },
+                  React.createElement(View, { testID: 'View-77', style: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: cat.bgColor } },
+                    React.createElement(Text, { testID: 'Text-74', style: { fontSize: 11, fontWeight: '600', color: cat.color } }, String(cat.dos.length) + ' Do\'s')
+                  ),
+                  React.createElement(View, { testID: 'View-78', style: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: '#FEE2E2' } },
+                    React.createElement(Text, { testID: 'Text-75', style: { fontSize: 11, fontWeight: '600', color: dangerColor } }, String(cat.donts.length) + ' Don\'ts')
+                  )
+                )
+              )
+            );
+          })
+        ),
+        React.createElement(Text, { testID: 'Text-76', style: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 14 } }, 'Eco Tips'),
+        React.createElement(View, { testID: 'View-79', style: { gap: 10 } },
+          TIPS.map(function(tip, i) {
+            return React.createElement(View, { testID: 'View-80', key: String(i), style: { backgroundColor: theme.colors.card, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 }, componentId: 'tip-' + i },
+              React.createElement(View, { testID: 'View-81', style: { width: 40, height: 40, borderRadius: 20, backgroundColor: tip.color + '18', alignItems: 'center', justifyContent: 'center', marginRight: 14 } },
+                React.createElement(MaterialIcons, { testID: 'MaterialIcons-24', name: tip.icon, size: 22, color: tip.color })
+              ),
+              React.createElement(Text, { testID: 'Text-77', style: { fontSize: 13, color: theme.colors.textPrimary, flex: 1, lineHeight: 18 } }, tip.text)
+            );
+          })
+        )
+      )
+    );
+  };
+  // @end:EducationScreen
+
+  // @section:EducationDetailScreen @depends:[ThemeContext,styles]
+  var EducationDetailScreen = function(props) {
+    var navigation = props.navigation;
+    var route = props.route;
+    var categoryId = route && route.params ? route.params.categoryId : 'wet';
+    var category = WASTE_CATEGORIES.find(function(c) { return c.id === categoryId; }) || WASTE_CATEGORIES[0];
+    var themeCtx = useTheme();
+    var theme = themeCtx.theme;
+    var insets = useSafeAreaInsets();
+    var scrollHeight = Dimensions.get('window').height - insets.top - insets.bottom;
+
+    return React.createElement(View, { testID: 'View-82', style: { flex: 1, backgroundColor: theme.colors.background }, componentId: 'edu-detail-screen' },
+      React.createElement(View, { testID: 'View-83', style: { backgroundColor: category.color, paddingTop: insets.top + 12, paddingBottom: 20, paddingHorizontal: 16 } },
+        React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-24', onPress: function() { navigation.goBack(); }, style: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 }, componentId: 'back-btn' },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-25', name: 'arrow-back-ios', size: 18, color: cardColor }),
+          React.createElement(Text, { testID: 'Text-78', style: { color: cardColor, fontSize: 14, fontWeight: '600' } }, 'Back')
+        ),
+        React.createElement(View, { testID: 'View-84', style: { flexDirection: 'row', alignItems: 'center' } },
+          React.createElement(View, { testID: 'View-85', style: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center', marginRight: 14 } },
+            React.createElement(MaterialIcons, { testID: 'MaterialIcons-26', name: category.icon, size: 30, color: cardColor })
+          ),
+          React.createElement(View, { testID: 'View-86' },
+            React.createElement(Text, { testID: 'Text-79', style: { fontSize: 24, fontWeight: 'bold', color: cardColor } }, category.name),
+            React.createElement(Text, { testID: 'Text-80', style: { fontSize: 13, color: 'rgba(255,255,255,0.8)', marginTop: 2 } }, 'Segregation Guide')
+          )
+        )
+      ),
+      React.createElement(ScrollView, { testID: 'ScrollView-7', style: Platform.OS === 'web' ? { height: scrollHeight, overflow: 'auto' } : { flex: 1 },
+        contentContainerStyle: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: insets.bottom + SCROLL_EXTRA_PADDING }
+      },
+        React.createElement(Image, { testID: 'Image-2', source: { uri: category.image },
+          style: { width: '100%', height: 180, borderRadius: 16, marginBottom: 16, backgroundColor: category.bgColor },
+          resizeMode: 'cover',
+          componentId: 'cat-detail-image'
+        }),
+        React.createElement(View, { testID: 'View-87', style: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, marginBottom: 14, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2 } },
+          React.createElement(Text, { testID: 'Text-81', style: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 8 } }, 'Description'),
+          React.createElement(Text, { testID: 'Text-82', style: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 20 } }, category.description)
+        ),
+        React.createElement(Text, { testID: 'Text-83', style: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 10 } }, 'Examples'),
+        React.createElement(View, { testID: 'View-88', style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 } },
+          category.examples.map(function(ex, i) {
+            return React.createElement(View, { testID: 'View-89', key: String(i), style: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: category.bgColor }, componentId: 'example-' + i },
+              React.createElement(Text, { testID: 'Text-84', style: { fontSize: 12, color: category.color, fontWeight: '600' } }, ex)
+            );
+          })
+        ),
+        React.createElement(View, { testID: 'View-90', style: { backgroundColor: '#F0FDF4', borderRadius: 16, padding: 16, marginBottom: 14 } },
+          React.createElement(View, { testID: 'View-91', style: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 } },
+            React.createElement(MaterialIcons, { testID: 'MaterialIcons-27', name: 'check-circle', size: 22, color: primaryColor }),
+            React.createElement(Text, { testID: 'Text-85', style: { fontSize: 15, fontWeight: '700', color: textPrimary, marginLeft: 8 } }, "Do's")
+          ),
+          category.dos.map(function(item, i) {
+            return React.createElement(View, { testID: 'View-92', key: String(i), style: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 }, componentId: 'do-' + i },
+              React.createElement(View, { testID: 'View-93', style: { width: 6, height: 6, borderRadius: 3, backgroundColor: primaryColor, marginTop: 6, marginRight: 10 } }),
+              React.createElement(Text, { testID: 'Text-86', style: { fontSize: 13, color: textPrimary, flex: 1, lineHeight: 18 } }, item)
+            );
+          })
+        ),
+        React.createElement(View, { testID: 'View-94', style: { backgroundColor: '#FFF5F5', borderRadius: 16, padding: 16, marginBottom: 14 } },
+          React.createElement(View, { testID: 'View-95', style: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 } },
+            React.createElement(MaterialIcons, { testID: 'MaterialIcons-28', name: 'cancel', size: 22, color: dangerColor }),
+            React.createElement(Text, { testID: 'Text-87', style: { fontSize: 15, fontWeight: '700', color: textPrimary, marginLeft: 8 } }, "Don'ts")
+          ),
+          category.donts.map(function(item, i) {
+            return React.createElement(View, { testID: 'View-96', key: String(i), style: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 }, componentId: 'dont-' + i },
+              React.createElement(View, { testID: 'View-97', style: { width: 6, height: 6, borderRadius: 3, backgroundColor: dangerColor, marginTop: 6, marginRight: 10 } }),
+              React.createElement(Text, { testID: 'Text-88', style: { fontSize: 13, color: textPrimary, flex: 1, lineHeight: 18 } }, item)
+            );
+          })
+        ),
+        React.createElement(View, { testID: 'View-98', style: { backgroundColor: category.bgColor, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'flex-start' } },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-29', name: 'lightbulb', size: 22, color: category.color, style: { marginRight: 10, marginTop: 2 } }),
+          React.createElement(View, { testID: 'View-99', style: { flex: 1 } },
+            React.createElement(Text, { testID: 'Text-89', style: { fontSize: 13, fontWeight: '700', color: textPrimary, marginBottom: 6 } }, 'Did You Know?'),
+            React.createElement(Text, { testID: 'Text-90', style: { fontSize: 13, color: textSecondary, lineHeight: 20 } }, category.tips)
+          )
+        )
+      )
+    );
+  };
+  // @end:EducationDetailScreen
+
+  // @section:RewardsScreen @depends:[ThemeContext,styles]
+  var RewardsScreen = function() {
+    var themeCtx = useTheme();
+    var theme = themeCtx.theme;
+    var insets = useSafeAreaInsets();
+    var scrollBottomPadding = Platform.OS === 'web' ? WEB_TAB_MENU_PADDING : (TAB_MENU_HEIGHT + insets.bottom + SCROLL_EXTRA_PADDING);
+
+    var rewardsQuery = useQuery('user_rewards');
+    var rawRewards = rewardsQuery.data;
+    var rewardsRefetch = rewardsQuery.refetch;
+    var insertReward = useMutation('user_rewards', 'insert');
+    var mutateReward = insertReward.mutate;
+    var tabState = useState('catalog');
+    var activeTab = tabState[0];
+    var setActiveTab = tabState[1];
+    var redeemModalState = useState(false);
+    var showRedeemModal = redeemModalState[0];
+    var setShowRedeemModal = redeemModalState[1];
+    var selectedRewardState = useState(null);
+    var selectedReward = selectedRewardState[0];
+    var setSelectedReward = selectedRewardState[1];
+
+    var rewards = (rawRewards && rawRewards.length > 0) ? rawRewards : SEED_REWARDS;
+    var totalPoints = rewards.reduce(function(sum, r) { return sum + (r.points || 0); }, 0);
+    var history = rewards.filter(function(r) { return r.redeemed; });
+
+    var handleSelectReward = function(reward) {
+      setSelectedReward(reward);
+      setShowRedeemModal(true);
+    };
+
+    var handleRedeem = function() {
+      if (!selectedReward) return;
+      if (totalPoints < selectedReward.points) {
+        setShowRedeemModal(false);
+        if (Platform.OS === 'web') { window.alert('Not enough points. You need ' + selectedReward.points + ' pts but have ' + totalPoints + ' pts.'); } else { Alert.alert('Insufficient Points', 'You need ' + selectedReward.points + ' pts but have ' + totalPoints + ' pts.'); }
+        return;
+      }
+      mutateReward({ id: 'rh' + Date.now(), action: 'Reward Redeemed', points: -selectedReward.points, redeemed: true, reward_id: selectedReward.id, reward_name: selectedReward.name, created_at: Date.now() }).then(function() {
+        rewardsRefetch();
+        setShowRedeemModal(false);
+        setSelectedReward(null);
+        if (Platform.OS === 'web') { window.alert('Reward redeemed! Check your email for the coupon code.'); } else { Alert.alert('Reward Redeemed!', 'Your reward has been sent to your email.', [{ text: 'Awesome!' }]); }
+      }).catch(function(err) {
+        setShowRedeemModal(false);
+        if (Platform.OS === 'web') { window.alert('Error: ' + (err.message || 'Redemption failed.')); } else { Alert.alert('Error', err.message || 'Redemption failed.'); }
+      });
+    };
+
+    return React.createElement(View, { testID: 'View-100', style: { flex: 1, backgroundColor: theme.colors.background }, componentId: 'rewards-screen' },
+      React.createElement(View, { testID: 'View-101', style: { backgroundColor: warningColor, paddingTop: insets.top + 12, paddingBottom: 20, paddingHorizontal: 20 } },
+        React.createElement(Text, { testID: 'Text-91', style: { fontSize: 22, fontWeight: 'bold', color: cardColor } }, 'Rewards'),
+        React.createElement(View, { testID: 'View-102', style: { marginTop: 14, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } },
+          React.createElement(View, { testID: 'View-103' },
+            React.createElement(Text, { testID: 'Text-92', style: { fontSize: 13, color: 'rgba(255,255,255,0.8)' } }, 'Available Points'),
+            React.createElement(Text, { testID: 'Text-93', style: { fontSize: 36, fontWeight: 'bold', color: cardColor } }, String(totalPoints))
+          ),
+          React.createElement(View, { testID: 'View-104', style: { alignItems: 'center' } },
+            React.createElement(View, { testID: 'View-105', style: { width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' } },
+              React.createElement(MaterialIcons, { testID: 'MaterialIcons-30', name: 'stars', size: 32, color: cardColor })
+            ),
+            React.createElement(Text, { testID: 'Text-94', style: { color: 'rgba(255,255,255,0.8)', fontSize: 11, marginTop: 4 } }, 'Eco Points')
+          )
+        )
+      ),
+      React.createElement(View, { testID: 'View-106', style: { flexDirection: 'row', marginHorizontal: 16, marginTop: 16, marginBottom: 8, backgroundColor: theme.colors.card, borderRadius: 14, padding: 4 } },
+        [{ id: 'catalog', label: 'Rewards Catalog' }, { id: 'history', label: 'History' }].map(function(t) {
+          var isActive = activeTab === t.id;
+          return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-25', key: t.id,
+            onPress: function() { setActiveTab(t.id); },
+            style: { flex: 1, padding: 10, borderRadius: 10, backgroundColor: isActive ? warningColor : 'transparent', alignItems: 'center' },
+            componentId: 'rewards-tab-' + t.id
+          },
+            React.createElement(Text, { testID: 'Text-95', style: { fontSize: 13, fontWeight: '700', color: isActive ? cardColor : theme.colors.textSecondary } }, t.label)
+          );
+        })
+      ),
+      React.createElement(ScrollView, { testID: 'ScrollView-8', style: { flex: 1 }, contentContainerStyle: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: scrollBottomPadding }, showsVerticalScrollIndicator: false },
+        activeTab === 'catalog' ? React.createElement(View, { testID: 'View-107', style: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } },
+          REWARDS_CATALOG.map(function(reward) {
+            var canAfford = totalPoints >= reward.points;
+            return React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-26', key: reward.id,
+              onPress: function() { handleSelectReward(reward); },
+              style: { width: '47%', backgroundColor: theme.colors.card, borderRadius: 18, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 3, marginBottom: 4 },
+              componentId: 'reward-' + reward.id
+            },
+              React.createElement(Image, { testID: 'Image-3', source: { uri: reward.image },
+                style: { width: '100%', height: 100, backgroundColor: reward.color + '20' },
+                resizeMode: 'cover',
+                componentId: 'reward-img-' + reward.id
+              }),
+              React.createElement(View, { testID: 'View-108', style: { padding: 12 } },
+                React.createElement(Text, { testID: 'Text-96', style: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 4 } }, reward.name),
+                React.createElement(Text, { testID: 'Text-97', style: { fontSize: 11, color: theme.colors.textSecondary, marginBottom: 8 } }, reward.category),
+                React.createElement(View, { testID: 'View-109', style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } },
+                  React.createElement(View, { testID: 'View-110', style: { flexDirection: 'row', alignItems: 'center' } },
+                    React.createElement(MaterialIcons, { testID: 'MaterialIcons-31', name: 'stars', size: 14, color: warningColor }),
+                    React.createElement(Text, { testID: 'Text-98', style: { fontSize: 13, fontWeight: 'bold', color: warningColor, marginLeft: 2 } }, String(reward.points))
+                  ),
+                  React.createElement(View, { testID: 'View-111', style: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: canAfford ? warningColor : theme.colors.background } },
+                    React.createElement(Text, { testID: 'Text-99', style: { fontSize: 10, fontWeight: '700', color: canAfford ? cardColor : theme.colors.textSecondary } }, canAfford ? 'Redeem' : 'Locked')
+                  )
+                )
+              )
+            );
+          })
+        ) : React.createElement(View, { testID: 'View-112' },
+          rewards.length === 0 ? React.createElement(View, { testID: 'View-113', style: { alignItems: 'center', paddingTop: 50 } },
+            React.createElement(MaterialIcons, { testID: 'MaterialIcons-32', name: 'history', size: 60, color: mediumGreen }),
+            React.createElement(Text, { testID: 'Text-100', style: { fontSize: 16, fontWeight: '700', color: textPrimary, marginTop: 16 } }, 'No History Yet'),
+            React.createElement(Text, { testID: 'Text-101', style: { fontSize: 13, color: textSecondary, marginTop: 6 } }, 'Complete pickups to earn points!')
+          ) :
+          rewards.map(function(r, i) {
+            var isPositive = r.points >= 0;
+            return React.createElement(View, { testID: 'View-114', key: r.id || String(i), style: { backgroundColor: theme.colors.card, borderRadius: 14, padding: 14, marginBottom: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, componentId: 'history-' + i },
+              React.createElement(View, { testID: 'View-115', style: { flexDirection: 'row', alignItems: 'center' } },
+                React.createElement(View, { testID: 'View-116', style: { width: 38, height: 38, borderRadius: 19, backgroundColor: isPositive ? lightGreen : '#FEE2E2', alignItems: 'center', justifyContent: 'center', marginRight: 12 } },
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-33', name: isPositive ? 'add-circle' : 'remove-circle', size: 20, color: isPositive ? primaryColor : dangerColor })
+                ),
+                React.createElement(View, { testID: 'View-117' },
+                  React.createElement(Text, { testID: 'Text-102', style: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary } }, r.action),
+                  React.createElement(Text, { testID: 'Text-103', style: { fontSize: 11, color: theme.colors.textSecondary } }, r.reward_name || new Date(r.created_at).toLocaleDateString())
+                )
+              ),
+              React.createElement(Text, { testID: 'Text-104', style: { fontSize: 15, fontWeight: 'bold', color: isPositive ? primaryColor : dangerColor } }, (isPositive ? '+' : '') + String(r.points) + ' pts')
+            );
+          })
+        )
+      ),
+      React.createElement(Modal, { testID: 'Modal-3', visible: showRedeemModal, transparent: true, animationType: 'fade', onRequestClose: function() { setShowRedeemModal(false); } },
+        React.createElement(View, { testID: 'View-118', style: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)', marginTop: insets.top } },
+          React.createElement(View, { testID: 'View-119', style: { backgroundColor: theme.colors.card, borderRadius: 24, padding: 24, marginHorizontal: 24, width: '85%' }, componentId: 'redeem-modal' },
+            selectedReward ? React.createElement(View, { testID: 'View-120', style: { alignItems: 'center' } },
+              React.createElement(Image, { testID: 'Image-4', source: { uri: selectedReward.image },
+                style: { width: 100, height: 100, borderRadius: 16, backgroundColor: lightGreen, marginBottom: 14 },
+                resizeMode: 'cover',
+                componentId: 'redeem-reward-img'
+              }),
+              React.createElement(Text, { testID: 'Text-105', style: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary, textAlign: 'center' } }, selectedReward.name),
+              React.createElement(Text, { testID: 'Text-106', style: { fontSize: 13, color: theme.colors.textSecondary, textAlign: 'center', marginTop: 8, lineHeight: 18 } }, selectedReward.description),
+              React.createElement(View, { testID: 'View-121', style: { flexDirection: 'row', alignItems: 'center', marginVertical: 16 } },
+                React.createElement(MaterialIcons, { testID: 'MaterialIcons-34', name: 'stars', size: 22, color: warningColor }),
+                React.createElement(Text, { testID: 'Text-107', style: { fontSize: 20, fontWeight: 'bold', color: warningColor, marginLeft: 6 } }, String(selectedReward.points) + ' points')
+              ),
+              React.createElement(Text, { testID: 'Text-108', style: { fontSize: 13, color: textSecondary, marginBottom: 16 } }, 'Your balance: ' + String(totalPoints) + ' pts'),
+              React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-27', onPress: handleRedeem,
+                style: { backgroundColor: totalPoints >= selectedReward.points ? warningColor : '#CBD5E1', borderRadius: 12, padding: 14, alignItems: 'center', width: '100%' },
+                componentId: 'confirm-redeem-btn'
+              },
+                React.createElement(Text, { testID: 'Text-109', style: { color: cardColor, fontSize: 15, fontWeight: 'bold' } }, 'Confirm Redemption')
+              ),
+              React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-28', onPress: function() { setShowRedeemModal(false); setSelectedReward(null); }, style: { padding: 12, alignItems: 'center' }, componentId: 'cancel-redeem-btn' },
+                React.createElement(Text, { testID: 'Text-110', style: { color: textSecondary, fontSize: 14 } }, 'Cancel')
+              )
+            ) : null
+          )
+        )
+      )
+    );
+  };
+  // @end:RewardsScreen
+
+  // @section:PickupDetailScreen @depends:[ThemeContext,styles]
+  var PickupDetailScreen = function(props) {
+    var navigation = props.navigation;
+    var route = props.route;
+    var pickupId = route && route.params ? route.params.pickupId : null;
+    var themeCtx = useTheme();
+    var theme = themeCtx.theme;
+    var insets = useSafeAreaInsets();
+
+    var pickupsQuery = useQuery('pickups');
+    var rawPickups = pickupsQuery.data;
+    var pickups = (rawPickups && rawPickups.length > 0) ? rawPickups : SEED_PICKUPS;
+    var pickup = pickupId ? pickups.find(function(p) { return p.id === pickupId; }) : null;
+    if (!pickup) { pickup = { id: 'placeholder', waste_label: 'Waste Pickup', waste_type: 'wet', date: '2025-02-14', time: '10:00 AM', address: '42 Green Avenue, Eco Park', status: 'pending', notes: 'Pickup details', photo_uri: '', points_earned: 0 }; }
+
+    var sc = STATUS_CONFIG[pickup.status] || STATUS_CONFIG['pending'];
+    var wasteType = WASTE_TYPES.find(function(t) { return t.id === pickup.waste_type; });
+
+    var mapsHook = useMaps({ latitude: 37.7749, longitude: -122.4194, latitudeDelta: 0.05, longitudeDelta: 0.05 });
+    var MapView = mapsHook.MapView;
+    var Marker = mapsHook.Marker;
+    var mapRef = mapsHook.mapRef;
+    var isAvailable = mapsHook.isAvailable;
+
+    var TIMELINE = [
+      { label: 'Request Submitted', done: true, icon: 'send' },
+      { label: 'Pickup Confirmed', done: pickup.status !== 'pending', icon: 'check-circle' },
+      { label: 'Collector En Route', done: pickup.status === 'collecting' || pickup.status === 'completed', icon: 'local-shipping' },
+      { label: 'Waste Collected', done: pickup.status === 'completed', icon: 'done-all' }
+    ];
+
+    var scrollHeight = Dimensions.get('window').height - insets.top - insets.bottom;
+
+    return React.createElement(View, { testID: 'View-122', style: { flex: 1, backgroundColor: theme.colors.background }, componentId: 'pickup-detail-screen' },
+      React.createElement(View, { testID: 'View-123', style: { backgroundColor: wasteType ? wasteType.color : primaryColor, paddingTop: insets.top + 12, paddingBottom: 20, paddingHorizontal: 16 } },
+        React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-29', onPress: function() { navigation.goBack(); }, style: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, componentId: 'back-pickup-btn' },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-35', name: 'arrow-back-ios', size: 18, color: cardColor }),
+          React.createElement(Text, { testID: 'Text-111', style: { color: cardColor, fontSize: 14, fontWeight: '600' } }, 'Pickups')
+        ),
+        React.createElement(Text, { testID: 'Text-112', style: { fontSize: 22, fontWeight: 'bold', color: cardColor } }, pickup.waste_label),
+        React.createElement(View, { testID: 'View-124', style: { flexDirection: 'row', alignItems: 'center', marginTop: 4 } },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-36', name: 'calendar-today', size: 14, color: 'rgba(255,255,255,0.8)' }),
+          React.createElement(Text, { testID: 'Text-113', style: { color: 'rgba(255,255,255,0.8)', fontSize: 13, marginLeft: 6 } }, pickup.date + ' · ' + pickup.time)
+        )
+      ),
+      React.createElement(ScrollView, { testID: 'ScrollView-9', style: Platform.OS === 'web' ? { height: scrollHeight, overflow: 'auto' } : { flex: 1 },
+        contentContainerStyle: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + SCROLL_EXTRA_PADDING }
+      },
+        React.createElement(View, { testID: 'View-125', style: { backgroundColor: sc.bg, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', marginBottom: 16 } },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-37', name: sc.icon, size: 22, color: sc.color }),
+          React.createElement(Text, { testID: 'Text-114', style: { fontSize: 14, fontWeight: '700', color: sc.color, marginLeft: 10 } }, 'Status: ' + sc.label)
+        ),
+        React.createElement(View, { testID: 'View-126', style: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2 } },
+          React.createElement(Text, { testID: 'Text-115', style: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 12 } }, 'Collection Details'),
+          [
+            { icon: 'location-on', label: 'Address', value: pickup.address },
+            { icon: 'category', label: 'Waste Type', value: pickup.waste_label },
+            { icon: 'schedule', label: 'Scheduled', value: pickup.date + ' at ' + pickup.time },
+            { icon: 'stars', label: 'Points', value: pickup.status === 'completed' ? ('+' + (pickup.points_earned || 50) + ' pts earned') : 'Earn 50 pts on completion' }
+          ].map(function(detail, i) {
+            return React.createElement(View, { testID: 'View-127', key: String(i), style: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 10 }, componentId: 'detail-row-' + i },
+              React.createElement(MaterialIcons, { testID: 'MaterialIcons-38', name: detail.icon, size: 18, color: primaryColor, style: { marginRight: 10, marginTop: 2 } }),
+              React.createElement(View, { testID: 'View-128', style: { flex: 1 } },
+                React.createElement(Text, { testID: 'Text-116', style: { fontSize: 11, color: theme.colors.textSecondary } }, detail.label),
+                React.createElement(Text, { testID: 'Text-117', style: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary, marginTop: 2 } }, detail.value)
+              )
+            );
+          }),
+          pickup.notes ? React.createElement(View, { testID: 'View-129', style: { flexDirection: 'row', alignItems: 'flex-start' } },
+            React.createElement(MaterialIcons, { testID: 'MaterialIcons-39', name: 'notes', size: 18, color: primaryColor, style: { marginRight: 10, marginTop: 2 } }),
+            React.createElement(View, { testID: 'View-130', style: { flex: 1 } },
+              React.createElement(Text, { testID: 'Text-118', style: { fontSize: 11, color: theme.colors.textSecondary } }, 'Notes'),
+              React.createElement(Text, { testID: 'Text-119', style: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary, marginTop: 2 } }, pickup.notes)
+            )
+          ) : null
+        ),
+        isAvailable ? React.createElement(View, { testID: 'View-131', style: { borderRadius: 16, overflow: 'hidden', height: 200, marginBottom: 16 }, componentId: 'map-container' },
+          React.createElement(MapView, { testID: 'MapView-1', ref: mapRef,
+            provider: 'google',
+            style: { width: '100%', height: '100%' },
+            region: { latitude: 37.7749, longitude: -122.4194, latitudeDelta: 0.05, longitudeDelta: 0.05 }
+          },
+            React.createElement(Marker, { testID: 'Marker-1', coordinate: { latitude: 37.7749, longitude: -122.4194 }, title: 'Pickup Location', description: pickup.address })
+          )
+        ) : React.createElement(View, { testID: 'View-132', style: { height: 120, borderRadius: 16, backgroundColor: lightGreen, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }, componentId: 'map-placeholder' },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-40', name: 'map', size: 40, color: primaryColor }),
+          React.createElement(Text, { testID: 'Text-120', style: { color: textSecondary, marginTop: 8 } }, 'Map view available on device')
+        ),
+        React.createElement(Text, { testID: 'Text-121', style: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 14 } }, 'Collection Timeline'),
+        React.createElement(View, { testID: 'View-133', style: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16 } },
+          TIMELINE.map(function(step, i) {
+            return React.createElement(View, { testID: 'View-134', key: String(i), style: { flexDirection: 'row', alignItems: 'flex-start' }, componentId: 'timeline-' + i },
+              React.createElement(View, { testID: 'View-135', style: { alignItems: 'center', marginRight: 14 } },
+                React.createElement(View, { testID: 'View-136', style: { width: 32, height: 32, borderRadius: 16, backgroundColor: step.done ? primaryColor : lightGreen, alignItems: 'center', justifyContent: 'center' } },
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-41', name: step.icon, size: 16, color: step.done ? cardColor : textSecondary })
+                ),
+                i < TIMELINE.length - 1 ? React.createElement(View, { testID: 'View-137', style: { width: 2, height: 24, backgroundColor: step.done ? primaryColor : lightGreen, marginTop: 2 } }) : null
+              ),
+              React.createElement(View, { testID: 'View-138', style: { paddingTop: 6, paddingBottom: i < TIMELINE.length - 1 ? 20 : 0 } },
+                React.createElement(Text, { testID: 'Text-122', style: { fontSize: 13, fontWeight: step.done ? '700' : '500', color: step.done ? theme.colors.textPrimary : theme.colors.textSecondary } }, step.label)
+              )
+            );
+          })
+        )
+      )
+    );
+  };
+  // @end:PickupDetailScreen
+
+  // @section:ProfileScreen @depends:[ThemeContext,styles]
+  var ProfileScreen = function() {
+    var themeCtx = useTheme();
+    var theme = themeCtx.theme;
+    var darkMode = themeCtx.darkMode;
+    var toggleDarkMode = themeCtx.toggleDarkMode;
+    var insets = useSafeAreaInsets();
+    var scrollBottomPadding = Platform.OS === 'web' ? WEB_TAB_MENU_PADDING : (TAB_MENU_HEIGHT + insets.bottom + SCROLL_EXTRA_PADDING);
+
+    var rewardsQuery = useQuery('user_rewards');
+    var rawRewards = rewardsQuery.data;
+    var pickupsQuery = useQuery('pickups');
+    var rawPickups = pickupsQuery.data;
+
+    var rewards = (rawRewards && rawRewards.length > 0) ? rawRewards : SEED_REWARDS;
+    var pickups = (rawPickups && rawPickups.length > 0) ? rawPickups : SEED_PICKUPS;
+    var totalPoints = rewards.reduce(function(sum, r) { return sum + (r.points || 0); }, 0);
+    var completedCount = pickups.filter(function(p) { return p.status === 'completed'; }).length;
+
+    var SETTINGS = [
+      { icon: 'notifications', label: 'Notifications', value: 'Enabled', color: blueColor },
+      { icon: 'location-on', label: 'Location Services', value: 'Allowed', color: primaryColor },
+      { icon: 'language', label: 'Language', value: 'English', color: purpleColor },
+      { icon: 'dark-mode', label: 'Dark Mode', value: '', isToggle: true, color: '#374151' },
+      { icon: 'privacy-tip', label: 'Privacy Policy', value: '', color: textSecondary },
+      { icon: 'help', label: 'Help & Support', value: '', color: warningColor }
+    ];
+
+    return React.createElement(View, { testID: 'View-139', style: { flex: 1, backgroundColor: theme.colors.background }, componentId: 'profile-screen' },
+      React.createElement(View, { testID: 'View-140', style: { backgroundColor: accentColor, paddingTop: insets.top + 12, paddingBottom: 24, paddingHorizontal: 20, alignItems: 'center' } },
+        React.createElement(View, { testID: 'View-141', style: { width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }, componentId: 'profile-avatar' },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-42', name: 'person', size: 44, color: cardColor })
+        ),
+        React.createElement(Text, { testID: 'Text-123', style: { fontSize: 20, fontWeight: 'bold', color: cardColor } }, USER_PROFILE.name),
+        React.createElement(Text, { testID: 'Text-124', style: { fontSize: 13, color: 'rgba(255,255,255,0.8)', marginTop: 4 } }, USER_PROFILE.email),
+        React.createElement(View, { testID: 'View-142', style: { flexDirection: 'row', alignItems: 'center', marginTop: 6, backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 12 } },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-43', name: 'verified', size: 14, color: cardColor }),
+          React.createElement(Text, { testID: 'Text-125', style: { color: cardColor, fontSize: 12, fontWeight: '600', marginLeft: 4 } }, USER_PROFILE.role + ' · Member since ' + USER_PROFILE.joinDate)
+        )
+      ),
+      React.createElement(ScrollView, { testID: 'ScrollView-10', style: { flex: 1 }, contentContainerStyle: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: scrollBottomPadding }, showsVerticalScrollIndicator: false },
+        React.createElement(View, { testID: 'View-143', style: { flexDirection: 'row', gap: 12, marginBottom: 20 } },
+          [
+            { label: String(completedCount), sub: 'Pickups', color: primaryColor, bg: lightGreen, icon: 'recycling' },
+            { label: String(totalPoints), sub: 'Points', color: warningColor, bg: '#FEF3C7', icon: 'stars' },
+            { label: String(Math.floor(completedCount * 2.5)) + 'kg', sub: 'Recycled', color: blueColor, bg: '#DBEAFE', icon: 'eco' }
+          ].map(function(stat, i) {
+            return React.createElement(View, { testID: 'View-144', key: String(i), style: { flex: 1, backgroundColor: stat.bg, borderRadius: 16, padding: 14, alignItems: 'center' }, componentId: 'profile-stat-' + i },
+              React.createElement(MaterialIcons, { testID: 'MaterialIcons-44', name: stat.icon, size: 22, color: stat.color }),
+              React.createElement(Text, { testID: 'Text-126', style: { fontSize: 18, fontWeight: 'bold', color: stat.color, marginTop: 6 } }, stat.label),
+              React.createElement(Text, { testID: 'Text-127', style: { fontSize: 11, color: textSecondary } }, stat.sub)
+            );
+          })
+        ),
+        React.createElement(View, { testID: 'View-145', style: { backgroundColor: theme.colors.card, borderRadius: 18, overflow: 'hidden', marginBottom: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 }, componentId: 'settings-card' },
+          React.createElement(Text, { testID: 'Text-128', style: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary, padding: 16, paddingBottom: 8 } }, 'Settings & Preferences'),
+          SETTINGS.map(function(setting, i) {
+            return React.createElement(View, { testID: 'View-146', key: String(i) },
+              React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-30', style: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingVertical: 14 }, componentId: 'setting-' + i },
+                React.createElement(View, { testID: 'View-147', style: { width: 36, height: 36, borderRadius: 18, backgroundColor: setting.color + '18', alignItems: 'center', justifyContent: 'center', marginRight: 14 } },
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-45', name: setting.icon, size: 20, color: setting.color })
+                ),
+                React.createElement(Text, { testID: 'Text-129', style: { flex: 1, fontSize: 14, color: theme.colors.textPrimary, fontWeight: '500' } }, setting.label),
+                setting.isToggle ? React.createElement(View, { testID: 'View-148', style: { width: 44, height: 24, borderRadius: 12, backgroundColor: darkMode ? primaryColor : '#CBD5E1', justifyContent: 'center', paddingHorizontal: 2 },
+                  onStartShouldSetResponder: function() { toggleDarkMode(); return true; }
+                },
+                  React.createElement(View, { testID: 'View-149', style: { width: 20, height: 20, borderRadius: 10, backgroundColor: cardColor, transform: [{ translateX: darkMode ? 20 : 0 }] } })
+                ) : React.createElement(View, { testID: 'View-150', style: { flexDirection: 'row', alignItems: 'center' } },
+                  setting.value ? React.createElement(Text, { testID: 'Text-130', style: { fontSize: 13, color: theme.colors.textSecondary, marginRight: 4 } }, setting.value) : null,
+                  React.createElement(MaterialIcons, { testID: 'MaterialIcons-46', name: 'chevron-right', size: 20, color: theme.colors.textSecondary })
+                )
+              ),
+              i < SETTINGS.length - 1 ? React.createElement(View, { testID: 'View-151', style: { height: 1, backgroundColor: theme.colors.border, marginLeft: 66 } }) : null
+            );
+          })
+        ),
+        React.createElement(View, { testID: 'View-152', style: { backgroundColor: lightGreen, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', marginBottom: 16 }, componentId: 'eco-impact-card' },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-47', name: 'park', size: 36, color: primaryColor }),
+          React.createElement(View, { testID: 'View-153', style: { marginLeft: 14, flex: 1 } },
+            React.createElement(Text, { testID: 'Text-131', style: { fontSize: 14, fontWeight: '700', color: textPrimary } }, 'Your Environmental Impact'),
+            React.createElement(Text, { testID: 'Text-132', style: { fontSize: 12, color: textSecondary, marginTop: 4, lineHeight: 17 } }, 'You\'ve helped reduce ' + String(Math.floor(completedCount * 1.2)) + 'kg of landfill waste and saved ' + String(Math.floor(completedCount * 15)) + ' liters of water.')
+          )
+        ),
+        React.createElement(TouchableOpacity, { testID: 'TouchableOpacity-31', style: { backgroundColor: '#FEE2E2', borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+          onPress: function() {
+            if (Platform.OS === 'web') { window.alert('Sign out feature coming soon.'); } else { Alert.alert('Sign Out', 'Are you sure?', [{ text: 'Cancel' }, { text: 'Sign Out', style: 'destructive', onPress: function() {} }]); }
+          },
+          componentId: 'signout-btn'
+        },
+          React.createElement(MaterialIcons, { testID: 'MaterialIcons-48', name: 'logout', size: 20, color: dangerColor }),
+          React.createElement(Text, { testID: 'Text-133', style: { color: dangerColor, fontWeight: '700', fontSize: 14, marginLeft: 8 } }, 'Sign Out')
+        )
+      )
+    );
+  };
+  // @end:ProfileScreen
+
+  // @section:TabNavigator @depends:[HomeScreen,PickupsScreen,EducationScreen,RewardsScreen,ProfileScreen,navigation-setup]
+  var TabNavigator = function() {
+    var insets = useSafeAreaInsets();
+    var themeCtx = useTheme();
+    var theme = themeCtx.theme;
+
+    return React.createElement(View, { testID: 'View-154', style: { flex: 1, width: '100%', height: '100%', overflow: 'hidden' } },
+      React.createElement(Tab.Navigator, { testID: 'Navigator-1', screenOptions: {
+          headerShown: false,
+          tabBarStyle: {
+            position: 'absolute',
+            bottom: 0,
+            height: Platform.OS === 'web' ? TAB_MENU_HEIGHT : TAB_MENU_HEIGHT + insets.bottom,
+            borderTopWidth: 0,
+            backgroundColor: theme.colors.card,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: -2 },
+            shadowOpacity: 0.08,
+            shadowRadius: 12,
+            elevation: 12
+          },
+          tabBarItemStyle: { padding: 0 },
+          tabBarActiveTintColor: theme.colors.primary,
+          tabBarInactiveTintColor: theme.colors.textSecondary
+        }
+      },
+        React.createElement(Tab.Screen, { testID: 'Screen-1', name: 'Home',
+          component: HomeScreen,
+          options: {
+            tabBarLabel: 'Home',
+            tabBarIcon: function(p) { return React.createElement(MaterialIcons, { testID: 'MaterialIcons-49', name: 'home', size: 24, color: p.color }); }
+          }
+        }),
+        React.createElement(Tab.Screen, { testID: 'Screen-2', name: 'Pickups',
+          component: PickupsScreen,
+          options: {
+            tabBarLabel: 'Pickups',
+            tabBarIcon: function(p) { return React.createElement(MaterialIcons, { testID: 'MaterialIcons-50', name: 'local-shipping', size: 24, color: p.color }); }
+          }
+        }),
+        React.createElement(Tab.Screen, { testID: 'Screen-3', name: 'Education',
+          component: EducationScreen,
+          options: {
+            tabBarLabel: 'Learn',
+            tabBarIcon: function(p) { return React.createElement(MaterialIcons, { testID: 'MaterialIcons-51', name: 'school', size: 24, color: p.color }); }
+          }
+        }),
+        React.createElement(Tab.Screen, { testID: 'Screen-4', name: 'Rewards',
+          component: RewardsScreen,
+          options: {
+            tabBarLabel: 'Rewards',
+            tabBarIcon: function(p) { return React.createElement(MaterialIcons, { testID: 'MaterialIcons-52', name: 'stars', size: 24, color: p.color }); }
+          }
+        }),
+        React.createElement(Tab.Screen, { testID: 'Screen-5', name: 'Profile',
+          component: ProfileScreen,
+          options: {
+            tabBarLabel: 'Profile',
+            tabBarIcon: function(p) { return React.createElement(MaterialIcons, { testID: 'MaterialIcons-53', name: 'person', size: 24, color: p.color }); }
+          }
+        })
+      )
+    );
+  };
+  // @end:TabNavigator
+
+  // @section:MainNavigator @depends:[TabNavigator,PickupDetailScreen,EducationDetailScreen,navigation-setup]
+  var MainNavigator = function() {
+    return React.createElement(Stack.Navigator, { testID: 'Navigator-2', screenOptions: { headerShown: false }, initialRouteName: 'MainApp' },
+      React.createElement(Stack.Screen, { testID: 'Screen-6', name: 'MainApp', component: TabNavigator }),
+      React.createElement(Stack.Screen, { testID: 'Screen-7', name: 'PickupDetail', component: PickupDetailScreen, initialParams: { pickupId: null } }),
+      React.createElement(Stack.Screen, { testID: 'Screen-8', name: 'EducationDetail', component: EducationDetailScreen, initialParams: { categoryId: 'wet' } })
+    );
+  };
+  // @end:MainNavigator
+
+  // @section:styles @depends:[theme]
+  var styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: backgroundColor
+    },
+    headerContainer: {
+      backgroundColor: primaryColor,
+      paddingHorizontal: 20,
+      paddingBottom: 20
+    },
+    card: {
+      backgroundColor: cardColor,
+      borderRadius: 18,
+      padding: 16,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.07,
+      shadowRadius: 8,
+      elevation: 3
+    },
+    fab: {
+      position: 'absolute',
+      right: 20,
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: primaryColor,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: primaryColor,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.35,
+      shadowRadius: 10,
+      elevation: 8
+    },
+    sectionTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: textPrimary,
+      marginBottom: 14
+    },
+    badge: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 10
+    },
+    badgeText: {
+      fontSize: 11,
+      fontWeight: '700'
+    }
+  });
+  // @end:styles
+
+  // @section:return @depends:[ThemeProvider,MainNavigator]
+  return React.createElement(ThemeProvider, { testID: 'ThemeProvider-1' },
+    React.createElement(View, { testID: 'View-155', style: { flex: 1, width: '100%', height: '100%' } },
+      React.createElement(StatusBar, { testID: 'StatusBar-1', barStyle: 'light-content', backgroundColor: primaryColor }),
+      React.createElement(MainNavigator)
+    )
+  );
+  // @end:return
+};
+return ComponentFunction;
